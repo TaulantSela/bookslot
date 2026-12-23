@@ -388,6 +388,7 @@ export async function getAppointmentByCancelToken(cancelToken: string) {
       appointment: appointments,
       shopName: shops.name,
       shopPhone: shops.phone,
+      shopAddress: shops.address,
       shopLanguage: shops.language,
       timezone: shops.timezone,
       serviceName: services.name,

@@ -34,6 +34,9 @@ export const sq: Strings = {
     bookAnother: "Rezervo një termin tjetër",
     poweredBy: "Mundësuar nga BookSlot",
     frameTitle: "Rezervoni një termin",
+    addToCalendar: "Shtoje në kalendar",
+    googleCalendar: "Google Calendar",
+    appleCalendar: "Apple / Outlook",
   },
   errors: {
     pickServiceDateTime: "Ju lutem zgjidhni shërbimin, datën dhe orën.",
@@ -111,9 +114,16 @@ export const sq: Strings = {
     reminderCancelPrompt: "Nuk mund të vini?",
     withStaff: "me {staff}",
     cancelLink: "Anulo terminin",
+    addToCalendar: "Shtoje në kalendar:",
+    googleCalendar: "Google Calendar",
+    appleCalendar: "Apple / Outlook",
   },
   defaults: {
     standardService: "Termin standard",
     extendedService: "Termin i zgjatur",
+  },
+  remind: {
+    message: "Përshëndetje {name}, kujtesë për terminin tuaj te {shop}: {service}, {when}. Për ta anuluar: {url}",
+    messageWithStaff: "Përshëndetje {name}, kujtesë për terminin tuaj te {shop}: {service} me {staff}, {when}. Për ta anuluar: {url}",
   },
 };

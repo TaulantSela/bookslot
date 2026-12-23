@@ -22,7 +22,7 @@ Taking bookings by phone and DM means answering calls all day. BookSlot gives a 
 | Sites allowed to embed the widget | Widget |
 | Brand colour, reminder timing | Settings |
 
-Clients who leave an email get a confirmation and a reminder, each with a link to cancel. Two clients can't take the same time: a booking is inserted only if no overlapping appointment exists, gaps included.
+Clients who leave an email get a confirmation (with the appointment attached as an `.ics`) and a reminder, each with a link to cancel. After booking, every client can add the appointment to Google, Apple or Outlook Calendar, whose alarm reminds them an hour before. For clients without email, **Appointments** has SMS and WhatsApp buttons that open the shop's phone with the reminder written in the client's language. Two clients can't take the same time: a booking is inserted only if no overlapping appointment exists, gaps included.
 
 ## Embed it
 
@@ -100,7 +100,7 @@ Create a key under **Dashboard → Developers** and call `/api/v1` from your ser
 
 Each shop can make 120 requests a minute (all its keys together); responses carry `RateLimit-Limit`, `RateLimit-Remaining` and `RateLimit-Reset`, and past the limit the API answers 429 with `Retry-After`.
 
-Up to five webhook URLs per shop receive `appointment.created`, `appointment.cancelled` and `appointment.completed`, signed with HMAC-SHA256 (`BookSlot-Signature: t=…,v1=…`). Failed deliveries retry with backoff: when the shop's next event is sent, and from the daily cron. In production, webhook URLs must be public `https` addresses. Full reference: [`/docs/api`](https://bookslot.taulantsela.com/docs/api).
+Up to five webhook URLs per shop receive `appointment.created`, `appointment.cancelled` and `appointment.completed`, signed with HMAC-SHA256 (`BookSlot-Signature: t=…,v1=…`). Failed deliveries retry with backoff: when the shop's next event is sent, and from the reminders schedule (every 15 minutes). In production, webhook URLs must be public `https` addresses. Full reference: [`/docs/api`](https://bookslot.taulantsela.com/docs/api).
 
 To see both working, book a test appointment on [`/demo/dental`](https://bookslot.taulantsela.com/demo/dental): below the clinic's site, **Behind the scenes** shows the signed webhook BookSlot sent and the API call the clinic's server makes with its key. A receiver inside BookSlot (`/api/demo/webhook`) plays the clinic's server; `scripts/seed-examples.ts` sets up the key and the webhook (see [`examples/`](examples/README.md#live-api-demo)).
 
@@ -135,7 +135,7 @@ npx tsx --env-file=.env.local scripts/set-plan.ts your-shop-slug pro
 3. **Booking UI:** one React component (`src/components/booking-widget.tsx`) serves both `/book/[slug]` and `/embed/[slug]`. It loads free times from `/api/availability`, computed in the shop's time zone from weekly hours, breaks, date overrides, staff hours, time off and booking rules (`src/lib/slots.ts`, `src/lib/booking.ts`).
 4. **Embed:** `/widget.js` (`src/lib/widget-script.ts`) is a dependency-free script that mounts the `/embed/[slug]` iframe and talks to it by `postMessage` (resize, prefill, events). `src/proxy.ts` sets each embed's `frame-ancestors` from the shop's allowed sites; every other page sends `frame-ancestors 'none'`.
 5. **Rate limits:** fixed-window counters in the `rate_limits` table (`src/lib/rate-limit.ts`): 120 API calls a minute per shop, 10 bookings an hour from one address to one shop, 10 failed sign-ins per 15 minutes per address and per account, 5 sign-ups an hour per address.
-6. **Email and cron:** Resend sends the confirmation on booking. A Vercel cron (`vercel.json`, daily at 07:00 UTC) calls `/api/cron/reminders`, which sends due reminders and retries failing webhook deliveries.
+6. **Email and schedule:** Resend sends the confirmation on booking. A Vercel Schedule (`reminders` in `vercel.json`, every 15 minutes, the most Hobby allows) calls `/api/cron/reminders` with `CRON_SECRET`; it sends due reminders and retries failing webhook deliveries. A reminder is due the shop's hours before the start, or halfway there for bookings made inside that window, and not at all for bookings made less than two hours ahead (`src/lib/reminders.ts`).
 
 ## Run locally
 
@@ -159,7 +159,7 @@ Open [http://localhost:3000](http://localhost:3000) and sign in with the local s
 | `EMAIL_FROM` | Optional | Sender address for Resend |
 | `NEXT_PUBLIC_SALES_EMAIL` | Optional | Shown on the dashboard as the "ask us to upgrade" link |
 
-To deploy on Vercel, import the repo, set these variables with a Turso database and deploy: `npm run build` applies migrations first, and the reminder cron comes from `vercel.json`.
+To deploy on Vercel, import the repo, set these variables with a Turso database and deploy: `npm run build` applies migrations first, and the reminder schedule comes from `vercel.json`.
 
 | Command | Description |
 |---|---|
@@ -190,8 +190,8 @@ CI (`.github/workflows/test.yml`) type-checks, lints, tests and builds the React
 
 ## Known limitations
 
-- No online payments: plans are switched by hand after an invoice, and clients can't pay deposits.
-- Reminders are email only. The cron runs once a day, so a reminder goes out on the first run after its time, not at the exact hour.
+- No online payments, by choice for now: Pro is invoiced and switched on by hand (Stripe doesn't serve North Macedonia), and clients don't pay deposits. That changes when a shop asks for them.
+- Automatic reminders are email only; SMS and WhatsApp reminders are sent by the shop from its own phone, one tap each. Reminders go out within about 30 minutes of their time (a 15-minute schedule with up to 15 minutes of jitter on Hobby).
 - The dashboard is English only. Clients get the booking page, widget, cancel page and emails in English, Macedonian or Albanian; what a shop types (services, questions) is shown as typed.
 
 ## License

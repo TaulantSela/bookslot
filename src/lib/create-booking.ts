@@ -17,6 +17,7 @@ import {
   validateCustomer,
   type CustomerInput,
 } from "@/lib/booking-form";
+import { appointmentEvent, buildCalendarUrl } from "@/lib/calendar";
 import { buildCancelUrl, sendBookingConfirmation } from "@/lib/email";
 import { fill, stringsFor, toLang, type Lang } from "@/lib/i18n";
 import { formatWhen } from "@/lib/i18n/format";
@@ -84,7 +85,7 @@ export async function createBooking({
   language?: string | null;
   /** Language of the error messages; defaults to `language`. The API sends English. */
   errorLanguage?: Lang;
-}): Promise<{ booking: BookingResult } | BookingFailure> {
+}): Promise<{ booking: BookingResult; cancelToken: string } | BookingFailure> {
   const lang = toLang(language, toLang(shop.language, "en"));
   const errorLang = errorLanguage ?? lang;
   const t = stringsFor(errorLang).errors;
@@ -163,6 +164,7 @@ export async function createBooking({
   const staffName = team.find((m) => m.id === bookedWith)?.name ?? null;
 
   if (customer.email) {
+    const cancelUrl = buildCancelUrl(cancelToken);
     await sendBookingConfirmation({
       to: customer.email,
       customerName: customer.name,
@@ -172,12 +174,27 @@ export async function createBooking({
       startsAt: slot.start,
       endsAt: slot.end,
       timezone: shop.timezone,
-      cancelUrl: buildCancelUrl(cancelToken),
+      cancelUrl,
       language: lang,
+      calendar: {
+        event: appointmentEvent({
+          appointmentId,
+          startsAt: slot.start,
+          endsAt: slot.end,
+          shopName: shop.name,
+          shopAddress: shop.address,
+          serviceName: service.name,
+          staffName,
+          cancelUrl,
+          lang,
+        }),
+        icsUrl: buildCalendarUrl(cancelToken),
+      },
     });
   }
 
   return {
+    cancelToken,
     booking: {
       appointmentId,
       serviceId: service.id,

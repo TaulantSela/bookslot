@@ -4,7 +4,14 @@ import { NextResponse } from "next/server";
 import { db } from "@/db";
 import { appointments, services, shops, staff } from "@/db/schema";
 import { buildCancelUrl, sendReminderEmail } from "@/lib/email";
+import { reminderDueAt } from "@/lib/reminders";
 import { retryDueDeliveries } from "@/lib/webhooks";
+
+// Runs every 15 minutes (the "reminders" schedule in vercel.json; Vercel
+// Schedules on Hobby run at most every 15 minutes, with up to 15 minutes of
+// jitter), so a reminder goes out within about half an hour of its time.
+// Shops can ask for reminders up to 168 hours ahead (Settings).
+const MAX_REMINDER_HOURS = 168;
 
 export async function GET(request: Request) {
   const authHeader = request.headers.get("authorization");
@@ -24,7 +31,7 @@ export async function GET(request: Request) {
   }
 
   const now = new Date();
-  const windowEnd = addHours(now, 48);
+  const windowEnd = addHours(now, MAX_REMINDER_HOURS);
 
   const pending = await db
     .select({
@@ -49,13 +56,9 @@ export async function GET(request: Request) {
   let sent = 0;
 
   for (const row of pending) {
-    const reminderAt = addHours(
-      row.appointment.startsAt,
-      -row.shop.reminderHoursBefore,
-    );
-
-    if (now < reminderAt) continue;
     if (!row.appointment.customerEmail) continue;
+    const dueAt = reminderDueAt(row.appointment, row.shop.reminderHoursBefore);
+    if (!dueAt || now < dueAt) continue;
 
     const result = await sendReminderEmail({
       to: row.appointment.customerEmail,
@@ -79,8 +82,8 @@ export async function GET(request: Request) {
     }
   }
 
-  // The daily run also retries webhook deliveries that are still failing
-  // (most retries happen sooner, when the shop's next event is sent).
+  // Each run also retries webhook deliveries that are due (retries also
+  // happen when the shop's next event is sent).
   const webhookRetries = await retryDueDeliveries({ limit: 200 });
 
   return NextResponse.json({ checked: pending.length, sent, webhookRetries });

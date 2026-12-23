@@ -20,7 +20,9 @@ import {
   getUserByEmail,
 } from "@/lib/auth";
 import { setAppointmentStatus } from "@/lib/appointment-status";
+import { appointmentEvent, buildCalendarUrl, googleCalendarUrl } from "@/lib/calendar";
 import { createBooking, type BookingResult } from "@/lib/create-booking";
+import { buildCancelUrl } from "@/lib/email";
 import { emitAppointmentEvent } from "@/lib/webhooks";
 import {
   firstIssue,
@@ -46,7 +48,11 @@ export type { ActionState };
 
 export type { BookingResult };
 
-export type BookingActionState = ActionState & { booking?: BookingResult };
+export type BookingActionState = ActionState & {
+  booking?: BookingResult;
+  /** "Add to calendar" links for the client. Kept out of `booking`, which host pages receive. */
+  calendar?: { google: string; ics: string };
+};
 
 /** The address the current request came from, for rate limits. */
 async function requestAddress() {
@@ -267,9 +273,22 @@ export async function createBookingAction(
   if (!("booking" in result)) return { error: result.error };
   await emitAppointmentEvent(shop, "appointment.created", result.booking.appointmentId);
 
+  const { booking } = result;
+  const event = appointmentEvent({
+    appointmentId: booking.appointmentId,
+    startsAt: new Date(booking.startsAt),
+    endsAt: new Date(booking.endsAt),
+    shopName: shop.name,
+    shopAddress: shop.address,
+    serviceName: booking.serviceName,
+    staffName: booking.staffName,
+    cancelUrl: buildCancelUrl(result.cancelToken),
+    lang,
+  });
+
   // Returned rather than redirected, so the widget can confirm inline (the
   // customer stays inside the embed) and tell the host page about it.
-  return { booking: result.booking };
+  return { booking, calendar: { google: googleCalendarUrl(event), ics: buildCalendarUrl(result.cancelToken) } };
 }
 
 export async function saveEmbedDomainsAction(
