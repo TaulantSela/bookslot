@@ -10,7 +10,7 @@ import { getDashboardContext } from "@/lib/actions";
 import { monthlyBookingCount } from "@/lib/booking";
 import { buildBookingUrl, buildEmbedUrl } from "@/lib/email";
 import { LANGUAGE_NAMES, toLang } from "@/lib/i18n";
-import { entitlementsFor } from "@/lib/plans";
+import { PRO_PRICE, entitlementsFor, formatPlanPrice } from "@/lib/plans";
 
 function Snippet({ title, note, code }: { title: string; note: string; code: string }) {
   return (
@@ -133,7 +133,7 @@ export function Booking({ user }) {
           </ul>
           {!isPro && (
             <p className="mt-4 text-sm text-zinc-600">
-              Want the Pro options?{" "}
+              Pro is {formatPlanPrice(PRO_PRICE.monthly)} a month, or {formatPlanPrice(PRO_PRICE.yearly)} a year.{" "}
               {salesEmail ? (
                 <a href={`mailto:${salesEmail}?subject=BookSlot Pro for ${shop.slug}`} className="text-brand-600 hover:underline">
                   Ask us to upgrade

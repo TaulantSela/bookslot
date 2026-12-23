@@ -45,6 +45,22 @@ export const PLAN_ENTITLEMENTS: Record<Plan, Entitlements> = {
   },
 };
 
+/**
+ * What Pro costs, per shop. Shown on the landing page and in the dashboard;
+ * billed by invoice (monthly, or yearly for two months free).
+ */
+export const PRO_PRICE = { currency: "EUR", monthly: 12, yearly: 120 } as const;
+
+/** "€12", in the price's currency. */
+export function formatPlanPrice(amount: number, currency: string = PRO_PRICE.currency) {
+  return new Intl.NumberFormat("en", {
+    style: "currency",
+    currency,
+    currencyDisplay: "narrowSymbol",
+    maximumFractionDigits: 0,
+  }).format(amount);
+}
+
 export function isPlan(value: unknown): value is Plan {
   return typeof value === "string" && (PLANS as readonly string[]).includes(value);
 }

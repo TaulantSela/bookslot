@@ -4,6 +4,7 @@ import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { ButtonLink, buttonClasses } from "@/components/ui";
 import { WidgetMockup } from "@/components/widget-mockup";
+import { PRO_PRICE, formatPlanPrice } from "@/lib/plans";
 import { cn } from "@/lib/utils";
 
 const VERTICALS = ["Barbers", "Salons", "Dentists", "Physios", "Tutors", "Mechanics", "Studios", "Clinics"];
@@ -426,8 +427,9 @@ export function Booking({ user }) {
                 <h3 className="text-lg font-semibold text-zinc-900">Free</h3>
                 <p className="mt-4 flex items-baseline gap-2">
                   <span className="text-4xl font-semibold tracking-tight text-zinc-900">€0</span>
-                  <span className="text-sm text-zinc-500">no card needed</span>
+                  <span className="text-sm text-zinc-500">a month, per shop</span>
                 </p>
+                <p className="mt-1 text-sm text-zinc-500">No card needed, no time limit</p>
                 <ul className="mt-8 space-y-3 text-sm text-zinc-700">
                   {FREE_FEATURES.map((feature) => (
                     <CheckItem key={feature}>{feature}</CheckItem>
@@ -448,8 +450,13 @@ export function Booking({ user }) {
                   </span>
                 </div>
                 <p className="mt-4 flex items-baseline gap-2">
-                  <span className="text-4xl font-semibold tracking-tight">On request</span>
-                  <span className="text-sm text-zinc-400">priced per shop</span>
+                  <span className="text-4xl font-semibold tracking-tight">
+                    {formatPlanPrice(PRO_PRICE.monthly)}
+                  </span>
+                  <span className="text-sm text-zinc-400">a month, per shop</span>
+                </p>
+                <p className="mt-1 text-sm text-zinc-400">
+                  Or {formatPlanPrice(PRO_PRICE.yearly)} a year: two months free
                 </p>
                 <ul className="mt-8 space-y-3 text-sm text-zinc-300">
                   {PRO_FEATURES.map((feature) => (

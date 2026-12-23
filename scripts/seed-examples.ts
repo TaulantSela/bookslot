@@ -1,14 +1,21 @@
 // Seeds the two businesses used by examples/: a barbershop on the Free plan
 // and a dental clinic on the Pro plan. Safe to run more than once.
 //
+// The Pro clinic also gets the live API demo of /demo/dental: an API key
+// derived from AUTH_SECRET (src/lib/demo.ts) and a webhook to
+// NEXT_PUBLIC_APP_URL + /api/demo/webhook. Run it with the env of the
+// deployment that serves the demo, so both match.
+//
 //   npx tsx --env-file=.env.local scripts/seed-examples.ts
 //
 // Check which database your env file points at first.
+import { createHash, randomBytes } from "node:crypto";
 import { createClient } from "@libsql/client";
 import { drizzle } from "drizzle-orm/libsql";
-import { eq } from "drizzle-orm";
-import { services, shops, staff, users, workingHours } from "../src/db/schema";
+import { and, eq } from "drizzle-orm";
+import { apiKeys, services, shops, staff, users, webhookEndpoints, workingHours } from "../src/db/schema";
 import { hashPassword } from "../src/lib/auth";
+import { DEMO_KEY_NAME, DEMO_WEBHOOK_PATH, demoApiKey } from "../src/lib/demo";
 import { newId } from "../src/lib/id";
 
 type ExampleShop = {
@@ -106,6 +113,47 @@ async function ensureStaff(db: ReturnType<typeof drizzle>, shopId: string, examp
   return example.staff.length;
 }
 
+/**
+ * The /demo/dental API key and webhook for the Pro clinic. Adds what is
+ * missing; a key or webhook already there is left alone.
+ */
+async function ensureLiveDemo(db: ReturnType<typeof drizzle>, shopId: string) {
+  const key = demoApiKey();
+  if (!key) {
+    console.log("    live API demo skipped: set AUTH_SECRET");
+    return;
+  }
+  const hash = createHash("sha256").update(key).digest("hex");
+  const [existingKey] = await db.select({ id: apiKeys.id }).from(apiKeys).where(eq(apiKeys.hash, hash));
+  if (!existingKey) {
+    await db.insert(apiKeys).values({
+      id: newId("key"),
+      shopId,
+      name: DEMO_KEY_NAME,
+      prefix: key.slice(0, 10),
+      hash,
+      createdAt: new Date(),
+    });
+  }
+
+  const url = `${(process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000").replace(/\/+$/, "")}${DEMO_WEBHOOK_PATH}`;
+  const [existingHook] = await db
+    .select({ id: webhookEndpoints.id })
+    .from(webhookEndpoints)
+    .where(and(eq(webhookEndpoints.shopId, shopId), eq(webhookEndpoints.url, url)));
+  if (!existingHook) {
+    await db.insert(webhookEndpoints).values({
+      id: newId("whe"),
+      shopId,
+      url,
+      secret: "whsec_" + randomBytes(24).toString("base64url"),
+      events: ["appointment.created", "appointment.cancelled", "appointment.completed"],
+      createdAt: new Date(),
+    });
+  }
+  console.log(`    live API demo: key ${existingKey ? "already there" : "added"}, webhook ${existingHook ? "already there" : "added"} (${url})`);
+}
+
 async function main() {
   const url =
     process.env.DATABASE_URL ??
@@ -125,6 +173,7 @@ async function main() {
     if (existing.length > 0) {
       const added = await ensureStaff(db, existing[0].id, example);
       console.log(`  ${example.shop.slug}: already there${added ? `, added ${added} staff` : ""}`);
+      if (example.shop.plan === "pro") await ensureLiveDemo(db, existing[0].id);
       continue;
     }
 
@@ -171,6 +220,7 @@ async function main() {
     console.log(
       `  ${example.shop.slug}: ${example.shop.plan} plan, login ${example.owner.email} / demo12345`,
     );
+    if (example.shop.plan === "pro") await ensureLiveDemo(db, shopId);
   }
 
   client.close();
