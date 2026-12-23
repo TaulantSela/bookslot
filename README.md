@@ -11,6 +11,7 @@ Taking bookings by phone and DM means answering calls all day. BookSlot gives a 
 | Setting | Where |
 |---|---|
 | Time zone and currency (any IANA zone, any ISO 4217 code) | Settings (detected at sign-up) |
+| Language for clients: English, Macedonian or Albanian (booking page, widget, cancel page, emails) | Settings (guessed at sign-up) |
 | Weekly hours, with an optional break per day | Availability |
 | Closed days and special hours for a date or a range of dates | Availability |
 | Start-time step, gap after appointments, minimum notice, how far ahead | Availability → Booking rules |
@@ -35,7 +36,7 @@ Copy exact codes from **Dashboard → Widget** after signing up. [`examples/`](e
 <script src="https://bookslot.taulantsela.com/widget.js" data-shop="your-shop-slug" async></script>
 ```
 
-Optional attributes: `data-height` (initial height) and `data-max-width`; on Pro also `data-primary`, `data-background`, `data-text` (hex colours), `data-radius` (0–32), `data-font` (`sans`, `system`, `serif`, `mono`), `data-scheme` (`light`, `dark`, `auto`), and `data-service` / `data-staff` to preselect. The older `widget.js?shop=…` form still works.
+Optional attributes: `data-lang` (`en`, `mk`, `sq`; default the shop's language), `data-height` (initial height) and `data-max-width`; on Pro also `data-primary`, `data-background`, `data-text` (hex colours), `data-radius` (0–32), `data-font` (`sans`, `system`, `serif`, `mono`), `data-scheme` (`light`, `dark`, `auto`), and `data-service` / `data-staff` to preselect. The older `widget.js?shop=…` form still works.
 
 **JavaScript API**, for apps:
 
@@ -45,6 +46,7 @@ Optional attributes: `data-height` (initial height) and `data-max-width`; on Pro
 <script>
   const widget = BookSlot.mount("#booking", {
     shop: "your-shop-slug",
+    lang: "sq",                                                               // any plan
     theme: { primary: "#f5c542", scheme: "auto", radius: 8, font: "system" }, // Pro
     service: "svc_…",                                                         // Pro: preselect
     prefill: { name: "Arta", email: "arta@example.com", phone: "070123456" }, // Pro
@@ -67,6 +69,7 @@ import { BookSlotWidget } from "@bookslot/react";
 
 <BookSlotWidget
   shop="your-shop-slug"
+  lang="mk"                                         // any plan (0.3.0+)
   theme={{ primary: "#2dd4bf", scheme: "dark" }}    // Pro
   staff="stf_…"                                     // Pro: preselect, "" = anyone
   customer={{ name: user.name, email: user.email }} // Pro
@@ -185,7 +188,7 @@ CI (`.github/workflows/test.yml`) type-checks, lints, tests and builds the React
 
 - No online payments: plans are switched by hand after an invoice, and clients can't pay deposits.
 - Reminders are email only. The cron runs once a day, so a reminder goes out on the first run after its time, not at the exact hour.
-- The interface is English only.
+- The dashboard is English only. Clients get the booking page, widget, cancel page and emails in English, Macedonian or Albanian; what a shop types (services, questions) is shown as typed.
 
 ## License
 

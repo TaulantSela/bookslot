@@ -6,7 +6,8 @@ import {
   getAppointmentByCancelToken,
 } from "@/lib/booking";
 import { emitCustomerCancellation } from "@/lib/appointment-status";
-import { formatAppointmentRange } from "@/lib/slots";
+import { fill, stringsFor, toLang } from "@/lib/i18n";
+import { formatWhen } from "@/lib/i18n/format";
 import { CancelStatusCard, contactShopText } from "./status-card";
 
 export default async function CancelPage({
@@ -29,52 +30,50 @@ export default async function CancelPage({
   }
 
   if (!row) {
+    const t = stringsFor("en").cancel;
     return (
-      <CancelStatusCard title="Appointment not found">
-        <p className="mt-2 text-sm text-zinc-600">
-          This cancellation link is invalid.
-        </p>
+      <CancelStatusCard title={t.notFound}>
+        <p className="mt-2 text-sm text-zinc-600">{t.invalidLink}</p>
       </CancelStatusCard>
     );
   }
 
   const { appointment, shopName, shopPhone, serviceName, timezone } = row;
+  const lang = toLang(appointment.language, toLang(row.shopLanguage, "en"));
+  const t = stringsFor(lang).cancel;
 
   if (appointment.status === "cancelled") {
     return (
-      <CancelStatusCard title="Already cancelled">
-        <p className="mt-2 text-sm text-zinc-600">
-          This appointment has already been cancelled.
-        </p>
+      <CancelStatusCard title={t.alreadyCancelled} lang={lang}>
+        <p className="mt-2 text-sm text-zinc-600">{t.alreadyCancelledText}</p>
       </CancelStatusCard>
     );
   }
 
   if (!canCustomerCancel(appointment)) {
     return (
-      <CancelStatusCard title="Can't cancel online">
+      <CancelStatusCard title={t.cantCancel} lang={lang}>
         <p className="mt-2 text-sm text-zinc-600">
-          This appointment can no longer be cancelled online.{" "}
-          {contactShopText(shopName, shopPhone)}
+          {t.cantCancelText} {contactShopText(shopName, shopPhone, lang)}
         </p>
       </CancelStatusCard>
     );
   }
 
+  const [servicePart, ...rest] = fill(t.serviceAtShop, { shop: shopName }).split("{service}");
   return (
-    <CancelStatusCard title="Cancel appointment?">
+    <CancelStatusCard title={t.confirmTitle} lang={lang}>
       <p className="mt-3 rounded-lg bg-zinc-100 px-4 py-3 text-sm text-zinc-700">
-        <span className="font-medium text-zinc-900">{serviceName}</span> at{" "}
-        {shopName}
+        {servicePart}
+        <span className="font-medium text-zinc-900">{serviceName}</span>
+        {rest.join("{service}")}
         <br />
-        {formatAppointmentRange(appointment.startsAt, appointment.endsAt, timezone)}
+        {formatWhen(appointment.startsAt, appointment.endsAt, timezone, lang)}
       </p>
-      <p className="mt-3 text-sm text-zinc-600">
-        This will free up your time slot. You can book again anytime.
-      </p>
+      <p className="mt-3 text-sm text-zinc-600">{t.freesSlot}</p>
       <form action={confirm} className="mt-6">
         <Button type="submit" variant="danger">
-          Yes, cancel appointment
+          {t.confirm}
         </Button>
       </form>
     </CancelStatusCard>

@@ -9,6 +9,7 @@ import { EmbedDomainsForm } from "@/components/embed-domains-form";
 import { getDashboardContext } from "@/lib/actions";
 import { monthlyBookingCount } from "@/lib/booking";
 import { buildBookingUrl, buildEmbedUrl } from "@/lib/email";
+import { LANGUAGE_NAMES, toLang } from "@/lib/i18n";
 import { entitlementsFor } from "@/lib/plans";
 
 function Snippet({ title, note, code }: { title: string; note: string; code: string }) {
@@ -156,7 +157,10 @@ export function Booking({ user }) {
 
       <Card>
         <h2 className="font-medium text-zinc-900">Booking link</h2>
-        <p className="mt-1 text-sm text-zinc-600">For Instagram bio, Google Maps, Viber status</p>
+        <p className="mt-1 text-sm text-zinc-600">
+          For Instagram bio, Google Maps, Viber status. It opens in {LANGUAGE_NAMES[toLang(shop.language, "en")]}{" "}
+          (Settings); add <code>?lang=mk</code>, <code>?lang=sq</code> or <code>?lang=en</code> for another language.
+        </p>
         <code className="mt-3 block overflow-x-auto rounded-lg bg-zinc-100 px-3 py-2 text-sm">
           {buildBookingUrl(shop.slug)}
         </code>
@@ -164,7 +168,7 @@ export function Booking({ user }) {
 
       <Snippet
         title="1 · One line of HTML"
-        note="Paste where the booking form should appear. Works on any website builder that accepts HTML."
+        note={'Paste where the booking form should appear. Works on any website builder that accepts HTML. Add data-lang="mk", "sq" or "en" to pick the language; otherwise it follows Settings.'}
         code={scriptCode}
       />
       <Snippet

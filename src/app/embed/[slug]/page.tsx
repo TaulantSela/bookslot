@@ -23,10 +23,12 @@ export default async function EmbedPage({
   searchParams: Promise<Query>;
 }) {
   const [{ slug }, query] = await Promise.all([params, searchParams]);
-  const context = await getPublicBookingContext(slug);
+  // Language from the host (data-lang / lang option), else the shop's own. Free on every plan.
+  const context = await getPublicBookingContext(slug, first(query.lang));
   if (!context) notFound();
 
-  const { shop, services, staff, fields, entitlements, bookingOpen, closedMessage, lastBookableDate } = context;
+  const { shop, lang, strings, staffLabel, services, staff, fields, entitlements, bookingOpen, closedMessage, lastBookableDate } =
+    context;
   const overrides = entitlements.customTheme ? parseThemeParams(query) : {};
   const requestedService = first(query.service);
   const initialServiceId =
@@ -58,6 +60,8 @@ export default async function EmbedPage({
       <style dangerouslySetInnerHTML={{ __html: css }} />
       <BookingWidget
         embed
+        lang={lang}
+        t={strings}
         shopSlug={shop.slug}
         shopName={shop.name}
         timezone={shop.timezone}
@@ -65,7 +69,7 @@ export default async function EmbedPage({
         lastBookableDate={lastBookableDate}
         fields={fields}
         staff={staff}
-        staffLabel={shop.staffLabel}
+        staffLabel={staffLabel}
         staffChoice={shop.staffChoice === "auto" ? "auto" : "choose"}
         bookingOpen={bookingOpen}
         closedMessage={closedMessage}

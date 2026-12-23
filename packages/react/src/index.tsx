@@ -60,6 +60,8 @@ export type BookSlotWidgetProps = {
   staff?: string;
   /** Pro: details of the signed-in user. Sent by postMessage, never in the URL. */
   customer?: BookSlotCustomer;
+  /** Language of the widget: "en", "mk" or "sq". Defaults to the shop's setting. Changing it reloads the widget. */
+  lang?: "en" | "mk" | "sq";
   /** Height in pixels before the widget reports its own size. Default 720. */
   initialHeight?: number;
   /** Max width of the frame. Default 480px. */
@@ -153,6 +155,7 @@ export function BookSlotWidget({
   service,
   staff,
   customer,
+  lang,
   initialHeight,
   maxWidth,
   title,
@@ -188,6 +191,7 @@ export function BookSlotWidget({
           theme: JSON.parse(themeKey),
           service,
           staff: staff || undefined,
+          lang,
           prefill: customer,
           height: initialHeight,
           maxWidth,
@@ -210,7 +214,7 @@ export function BookSlotWidget({
       instance?.destroy();
       widget.current = null;
     };
-  }, [shop, bookslotUrl, themeKey, initialHeight, maxWidth, title]);
+  }, [shop, bookslotUrl, themeKey, lang, initialHeight, maxWidth, title]);
 
   // Switch service or staff member when the host page picks a different one.
   // staff "" means anyone; undefined leaves the customer's own choice alone.

@@ -67,6 +67,7 @@ export async function GET(request: Request) {
       endsAt: row.appointment.endsAt,
       timezone: row.shop.timezone,
       cancelUrl: buildCancelUrl(row.appointment.cancelToken),
+      language: row.appointment.language,
     });
 
     if (result.ok) {

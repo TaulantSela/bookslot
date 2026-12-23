@@ -1,5 +1,6 @@
 import { Resend } from "resend";
-import { formatAppointmentRange } from "./slots";
+import { fill, stringsFor, toLang } from "./i18n";
+import { formatWhen } from "./i18n/format";
 
 const resend = process.env.RESEND_API_KEY
   ? new Resend(process.env.RESEND_API_KEY)
@@ -30,73 +31,64 @@ type AppointmentEmail = {
   endsAt: Date;
   timezone: string;
   cancelUrl: string;
+  /** The language the client booked in. */
+  language?: string | null;
 };
 
-function appointmentEmailHtml({
-  heading,
-  intro,
-  cancelPrompt,
-  serviceName,
-  staffName,
-  when,
-  cancelUrl,
-}: {
-  heading: string;
-  intro: string;
-  cancelPrompt: string;
-  serviceName: string;
-  staffName?: string | null;
-  when: string;
-  cancelUrl: string;
-}) {
-  return `
-    <div style="font-family: system-ui, sans-serif; max-width: 480px;">
+/**
+ * Fills a translated template into HTML: the template's own text is escaped,
+ * and each placeholder takes an HTML snippet the caller already escaped.
+ */
+function fillHtml(template: string, html: Record<string, string>) {
+  return template
+    .split(/(\{\w+\})/)
+    .map((part) => {
+      const key = /^\{(\w+)\}$/.exec(part)?.[1];
+      return key && Object.prototype.hasOwnProperty.call(html, key) ? html[key] : escapeHtml(part);
+    })
+    .join("");
+}
+
+function appointmentEmail(kind: "confirmed" | "reminder", email: AppointmentEmail) {
+  const lang = toLang(email.language, "en");
+  const t = stringsFor(lang).email;
+  const heading = kind === "confirmed" ? t.confirmedHeading : t.reminderHeading;
+  const intro = fillHtml(kind === "confirmed" ? t.confirmedIntro : t.reminderIntro, {
+    name: escapeHtml(email.customerName),
+    shop: `<strong>${escapeHtml(email.shopName)}</strong>`,
+  });
+  const cancelPrompt = kind === "confirmed" ? t.confirmedCancelPrompt : t.reminderCancelPrompt;
+  const withStaff = email.staffName ? ` ${escapeHtml(fill(t.withStaff, { staff: email.staffName }))}` : "";
+  const when = formatWhen(email.startsAt, email.endsAt, email.timezone, lang);
+
+  const html = `
+    <div lang="${lang}" style="font-family: system-ui, sans-serif; max-width: 480px;">
       <h2 style="margin: 0 0 8px;">${escapeHtml(heading)}</h2>
       <p>${intro}</p>
       <p style="background:#f4f4f5;padding:16px;border-radius:8px;">
-        <strong>${escapeHtml(serviceName)}</strong>${staffName ? ` with ${escapeHtml(staffName)}` : ""}<br/>
+        <strong>${escapeHtml(email.serviceName)}</strong>${withStaff}<br/>
         ${escapeHtml(when)}
       </p>
-      <p>${escapeHtml(cancelPrompt)} <a href="${escapeHtml(cancelUrl)}">Cancel appointment</a></p>
+      <p>${escapeHtml(cancelPrompt)} <a href="${escapeHtml(email.cancelUrl)}">${escapeHtml(t.cancelLink)}</a></p>
     </div>
   `;
+  const subject = fill(kind === "confirmed" ? t.confirmedSubject : t.reminderSubject, {
+    service: email.serviceName,
+    shop: email.shopName,
+  });
+  return { subject, html };
 }
 
 export async function sendBookingConfirmation(email: AppointmentEmail) {
-  const html = appointmentEmailHtml({
-    heading: "Appointment confirmed",
-    intro: `Hi ${escapeHtml(email.customerName)}, your appointment at <strong>${escapeHtml(email.shopName)}</strong> is booked.`,
-    cancelPrompt: "Need to cancel?",
-    serviceName: email.serviceName,
-    staffName: email.staffName,
-    when: formatAppointmentRange(email.startsAt, email.endsAt, email.timezone),
-    cancelUrl: email.cancelUrl,
-  });
-
-  return sendEmail({
-    to: email.to,
-    subject: `Confirmed: ${email.serviceName} at ${email.shopName}`,
-    html,
-  });
+  return sendEmail({ to: email.to, ...appointmentEmail("confirmed", email) });
 }
 
 export async function sendReminderEmail(email: AppointmentEmail) {
-  const html = appointmentEmailHtml({
-    heading: "Reminder: upcoming appointment",
-    intro: `Hi ${escapeHtml(email.customerName)}, this is a reminder for your appointment at <strong>${escapeHtml(email.shopName)}</strong>.`,
-    cancelPrompt: "Can't make it?",
-    serviceName: email.serviceName,
-    staffName: email.staffName,
-    when: formatAppointmentRange(email.startsAt, email.endsAt, email.timezone),
-    cancelUrl: email.cancelUrl,
-  });
-
-  return sendEmail({
-    to: email.to,
-    subject: `Reminder: ${email.serviceName} at ${email.shopName}`,
-    html,
-  });
+  return sendEmail({ to: email.to, ...appointmentEmail("reminder", email) });
 }
+
+/** The subject and HTML of an appointment email, for tests and previews. */
+export const renderAppointmentEmail = appointmentEmail;
 
 async function sendEmail({
   to,

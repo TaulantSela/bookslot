@@ -78,15 +78,16 @@ export function guessCurrency(timezone: string) {
 }
 
 /**
- * A price for display, e.g. "€25", "MKD 800" or "£12.50". Prices are stored
+ * A price for display, e.g. "€25", "MKD 800" or "£12.50" (in Macedonian
+ * "800 ден."). Prices are stored
  * in hundredths of the currency (priceCents), whatever its minor unit.
  * Returns null for no price or a zero price (shown as nothing).
  */
-export function formatPrice(cents: number | null | undefined, currency: string) {
+export function formatPrice(cents: number | null | undefined, currency: string, lang: string = "en") {
   if (cents == null || cents === 0) return null;
   const amount = cents / 100;
   try {
-    return new Intl.NumberFormat("en", {
+    return new Intl.NumberFormat(lang, {
       style: "currency",
       currency,
       currencyDisplay: "narrowSymbol",

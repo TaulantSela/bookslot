@@ -43,6 +43,7 @@ On the Free plan the widget still works, but it ignores these options and shows 
 | `service` | `string` | Pro. Service id to preselect, listed in **Dashboard → Widget**. |
 | `staff` | `string` | Pro. Staff member id to preselect, listed in **Dashboard → Widget**; `""` switches back to anyone. |
 | `customer` | `{ name?, email?, phone?, notes?, fields? }` | Pro. Fills in the form; `fields` answers custom questions by key. Sent with `postMessage`, never in the URL. |
+| `lang` | `"en" \| "mk" \| "sq"` | Language of the widget, on every plan. Defaults to the shop's setting. Changing it reloads the widget. |
 | `initialHeight` | `number` | Height before the widget reports its size. Default 720. |
 | `maxWidth` | `number \| string` | Default 480px. |
 | `title` | `string` | Accessible title of the iframe. |

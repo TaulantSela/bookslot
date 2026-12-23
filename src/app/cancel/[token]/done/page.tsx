@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { canCustomerCancel, getAppointmentByCancelToken } from "@/lib/booking";
+import { fill, stringsFor, toLang } from "@/lib/i18n";
 import { CancelStatusCard, contactShopText } from "../status-card";
 
 // Read-only on purpose: a GET (link previews, email scanners, refreshes)
@@ -13,35 +14,35 @@ export default async function CancelDonePage({
   const row = await getAppointmentByCancelToken(token);
 
   if (!row) {
+    const t = stringsFor("en").cancel;
     return (
-      <CancelStatusCard title="Appointment not found">
-        <p className="mt-2 text-sm text-zinc-600">
-          This cancellation link is invalid.
-        </p>
+      <CancelStatusCard title={t.notFound}>
+        <p className="mt-2 text-sm text-zinc-600">{t.invalidLink}</p>
       </CancelStatusCard>
     );
   }
 
+  const lang = toLang(row.appointment.language, toLang(row.shopLanguage, "en"));
+  const t = stringsFor(lang).cancel;
+
   if (row.appointment.status === "cancelled") {
     return (
-      <CancelStatusCard title="Appointment cancelled">
-        <p className="mt-2 text-sm text-zinc-600">
-          Your appointment at {row.shopName} has been cancelled.
-        </p>
+      <CancelStatusCard title={t.cancelled} lang={lang}>
+        <p className="mt-2 text-sm text-zinc-600">{fill(t.cancelledText, { shop: row.shopName })}</p>
       </CancelStatusCard>
     );
   }
 
   if (canCustomerCancel(row.appointment)) {
     return (
-      <CancelStatusCard title="Not cancelled yet">
+      <CancelStatusCard title={t.notYet} lang={lang}>
         <p className="mt-2 text-sm text-zinc-600">
-          Your appointment is still booked.{" "}
+          {t.stillBooked}{" "}
           <Link
             href={`/cancel/${encodeURIComponent(token)}`}
             className="text-brand-600 hover:underline"
           >
-            Cancel it here
+            {t.cancelHere}
           </Link>
           .
         </p>
@@ -50,10 +51,9 @@ export default async function CancelDonePage({
   }
 
   return (
-    <CancelStatusCard title="Not cancelled">
+    <CancelStatusCard title={t.notCancelled} lang={lang}>
       <p className="mt-2 text-sm text-zinc-600">
-        We couldn&apos;t cancel this appointment online.{" "}
-        {contactShopText(row.shopName, row.shopPhone)}
+        {t.couldNotCancel} {contactShopText(row.shopName, row.shopPhone, lang)}
       </p>
     </CancelStatusCard>
   );

@@ -108,7 +108,9 @@ export default function ApiDocsPage() {
             <p>
               Books an appointment with the same checks as the widget: the time must be one of the offered slots,
               and the customer details and answers must match the shop&apos;s form. Leave out <code>staff</code> for
-              anyone. Returns <code>201</code> with the appointment, or <code>409 slot_taken</code>.
+              anyone. <code>language</code> (<code>en</code>, <code>mk</code> or <code>sq</code>; default the
+              shop&apos;s) is the language of the client&apos;s emails and cancel page. Returns <code>201</code> with
+              the appointment, or <code>409 slot_taken</code>.
             </p>
             <Code>{`curl -X POST ${base}/appointments \\
   -H "Authorization: Bearer bsk_…" \\
@@ -119,7 +121,8 @@ export default function ApiDocsPage() {
     "time": "10:00",
     "staff": "stf_…",
     "customer": { "name": "Arta Selmani", "phone": "070 123 456", "email": "arta@example.com" },
-    "answers": { "any_allergies": "Latex" }
+    "answers": { "any_allergies": "Latex" },
+    "language": "sq"
   }'`}</Code>
           </Endpoint>
 
@@ -138,6 +141,7 @@ export default function ApiDocsPage() {
   "customer": { "name": "Arta Selmani", "phone": "070 123 456", "email": "arta@example.com" },
   "notes": null,
   "answers": { "any_allergies": "Latex" },
+  "language": "sq",
   "createdAt": "2026-11-13T12:00:00.000Z"
 }`}</Code>
           </Endpoint>

@@ -17,6 +17,8 @@ import {
 } from "@/db/schema";
 import { entitlementsFor } from "@/lib/plans";
 import { standardFields } from "@/lib/booking-form";
+import { fill, staffLabelFor, stringsFor, toLang, type Lang } from "@/lib/i18n";
+import { formatDuration } from "@/lib/i18n/format";
 import { formatPrice } from "@/lib/regional";
 import {
   getAvailableSlots,
@@ -93,14 +95,18 @@ export async function monthlyBookingCount(
   return row?.value ?? 0;
 }
 
-export function noOnlineBookingsMessage(shop: Pick<Shop, "name" | "phone">) {
-  return `${shop.name} isn't taking more online bookings this month. ${
-    shop.phone ? `Please call ${shop.phone}.` : "Please contact them directly."
+export function noOnlineBookingsMessage(shop: Pick<Shop, "name" | "phone">, lang: Lang = "en") {
+  const t = stringsFor(lang).errors;
+  return `${fill(t.limitReached, { shop: shop.name })} ${
+    shop.phone ? fill(t.callPhone, { phone: shop.phone }) : t.contactDirectly
   }`;
 }
 
-/** Everything the public booking page and the embed need for one shop. */
-export async function getPublicBookingContext(slug: string) {
+/**
+ * Everything the public booking page and the embed need for one shop, in
+ * `requestedLang` when it is one we have, else in the shop's own language.
+ */
+export async function getPublicBookingContext(slug: string, requestedLang?: unknown) {
   const [shop] = await db
     .select()
     .from(shops)
@@ -124,8 +130,13 @@ export async function getPublicBookingContext(slug: string) {
     getFormFields(shop),
   ]);
 
+  const lang = toLang(requestedLang, toLang(shop.language, "en"));
+
   return {
     shop,
+    lang,
+    strings: stringsFor(lang).widget,
+    staffLabel: staffLabelFor(shop.staffLabel, lang),
     fields: {
       ...standardFields(shop),
       custom: questions.map(({ key, label, type, required, options, helpText }) => ({
@@ -142,12 +153,13 @@ export async function getPublicBookingContext(slug: string) {
     // and hydration agree (Intl output differs between runtimes).
     services: activeServices.map((service) => ({
       ...service,
-      priceLabel: formatPrice(service.priceCents, shop.currency),
+      priceLabel: formatPrice(service.priceCents, shop.currency, lang),
+      durationLabel: formatDuration(service.durationMinutes, lang),
     })),
     lastBookableDate: lastBookableDate(shop.timezone, shop.maxAdvanceDays),
     entitlements: entitlementsFor(shop.plan),
     bookingOpen,
-    closedMessage: bookingOpen ? undefined : noOnlineBookingsMessage(shop),
+    closedMessage: bookingOpen ? undefined : noOnlineBookingsMessage(shop, lang),
   };
 }
 
@@ -333,6 +345,8 @@ export async function insertAppointmentIfFree(values: {
   notes: string | null;
   answers?: BookingAnswer[] | null;
   cancelToken: string;
+  /** Language the client booked in (en | mk | sq). */
+  language?: string;
 }) {
   const startsAt = toUnixSeconds(values.startsAt);
   const endsAt = toUnixSeconds(values.endsAt);
@@ -348,13 +362,13 @@ export async function insertAppointmentIfFree(values: {
     INSERT INTO appointments (
       id, shop_id, service_id, staff_id, customer_name, customer_phone, customer_email,
       starts_at, ends_at, buffer_minutes, status, notes, answers, cancel_token,
-      reminder_sent_at, created_at
+      language, reminder_sent_at, created_at
     )
     SELECT
       ${values.id}, ${values.shopId}, ${values.serviceId}, ${staffId}, ${values.customerName},
       ${values.customerPhone}, ${values.customerEmail}, ${startsAt}, ${endsAt},
-      ${bufferMinutes}, 'confirmed', ${values.notes}, ${answersJson}, ${values.cancelToken}, NULL,
-      ${toUnixSeconds(new Date())}
+      ${bufferMinutes}, 'confirmed', ${values.notes}, ${answersJson}, ${values.cancelToken},
+      ${toLang(values.language, "en")}, NULL, ${toUnixSeconds(new Date())}
     WHERE NOT EXISTS (
       SELECT 1 FROM appointments
       WHERE shop_id = ${values.shopId}
@@ -374,6 +388,7 @@ export async function getAppointmentByCancelToken(cancelToken: string) {
       appointment: appointments,
       shopName: shops.name,
       shopPhone: shops.phone,
+      shopLanguage: shops.language,
       timezone: shops.timezone,
       serviceName: services.name,
       staffName: staff.name,
