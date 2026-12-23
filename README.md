@@ -113,6 +113,8 @@ Defined in `src/lib/plans.ts` and enforced on the server (embed page, booking, f
 | `booked` / `error` events to the host page | — | ✓ |
 | Public API (`/api/v1`) and signed webhooks | — | ✓ |
 
+Pro costs €12 a month per shop, or €120 a year (`PRO_PRICE` in `src/lib/plans.ts`, shown on the landing page and in the dashboard).
+
 There is no payment integration: invoice the customer, then set the plan by hand (check which database your env file points at first):
 
 ```bash
