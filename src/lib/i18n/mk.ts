@@ -34,6 +34,9 @@ export const mk: Strings = {
     bookAnother: "Закажи нов термин",
     poweredBy: "Овозможено од BookSlot",
     frameTitle: "Закажете термин",
+    addToCalendar: "Додај во календар",
+    googleCalendar: "Google Calendar",
+    appleCalendar: "Apple / Outlook",
   },
   errors: {
     pickServiceDateTime: "Изберете услуга, датум и време.",
@@ -111,9 +114,16 @@ export const mk: Strings = {
     reminderCancelPrompt: "Не можете да дојдете?",
     withStaff: "со {staff}",
     cancelLink: "Откажи го терминот",
+    addToCalendar: "Додај во календар:",
+    googleCalendar: "Google Calendar",
+    appleCalendar: "Apple / Outlook",
   },
   defaults: {
     standardService: "Стандарден термин",
     extendedService: "Подолг термин",
+  },
+  remind: {
+    message: "Здраво {name}, потсетник за вашиот термин во {shop}: {service}, {when}. За откажување: {url}",
+    messageWithStaff: "Здраво {name}, потсетник за вашиот термин во {shop}: {service} со {staff}, {when}. За откажување: {url}",
   },
 };

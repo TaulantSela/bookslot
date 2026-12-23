@@ -260,6 +260,7 @@ export function BookingWidget({
   /** Set when the shop is closed on the chosen date (holiday, vacation…). */
   const [closedDay, setClosedDay] = useState<{ label: string | null } | null>(null);
   const [booked, setBooked] = useState<BookingResult | null>(null);
+  const [calendar, setCalendar] = useState<BookingActionState["calendar"] | null>(null);
   const latestSlotsRequest = useRef(0);
   const rootRef = useRef<HTMLDivElement>(null);
   // Current choice, readable from the host message listener: a host page can
@@ -433,6 +434,7 @@ export function BookingWidget({
     const result = (await createBookingAction(prev, formData)) ?? {};
     if (result.booking) {
       setBooked(result.booking);
+      setCalendar(result.calendar ?? null);
       postToHost("booked", { booking: result.booking });
     } else if (result.error) {
       postToHost("error", { message: result.error });
@@ -445,6 +447,7 @@ export function BookingWidget({
 
   function bookAnother() {
     setBooked(null);
+    setCalendar(null);
     selection.current.date = "";
     setDate("");
     setTime("");
@@ -485,6 +488,29 @@ export function BookingWidget({
             ? fill(t.confirmationSent, { email: customer.customerEmail })
             : fill(t.shopWillSee, { shop: shopName })}
         </p>
+        {calendar && (
+          <div className="mt-5">
+            <p className={styles.muted}>{t.addToCalendar}</p>
+            <div className="mt-2 flex flex-wrap justify-center gap-2">
+              <a
+                href={calendar.google}
+                target="_blank"
+                rel="noopener"
+                className={`${styles.option} ${styles.optionIdle} px-3 py-2`}
+              >
+                {t.googleCalendar}
+              </a>
+              <a
+                href={calendar.ics}
+                target="_blank"
+                rel="noopener"
+                className={`${styles.option} ${styles.optionIdle} px-3 py-2`}
+              >
+                {t.appleCalendar}
+              </a>
+            </div>
+          </div>
+        )}
         <button
           type="button"
           onClick={bookAnother}

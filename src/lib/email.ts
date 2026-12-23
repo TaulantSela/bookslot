@@ -1,4 +1,5 @@
 import { Resend } from "resend";
+import { buildIcs, googleCalendarUrl, type CalendarEvent } from "./calendar";
 import { fill, stringsFor, toLang } from "./i18n";
 import { formatWhen } from "./i18n/format";
 
@@ -33,6 +34,8 @@ type AppointmentEmail = {
   cancelUrl: string;
   /** The language the client booked in. */
   language?: string | null;
+  /** "Add to calendar" links, and the .ics attached (confirmations). */
+  calendar?: { event: CalendarEvent; icsUrl: string };
 };
 
 /**
@@ -60,6 +63,11 @@ function appointmentEmail(kind: "confirmed" | "reminder", email: AppointmentEmai
   const cancelPrompt = kind === "confirmed" ? t.confirmedCancelPrompt : t.reminderCancelPrompt;
   const withStaff = email.staffName ? ` ${escapeHtml(fill(t.withStaff, { staff: email.staffName }))}` : "";
   const when = formatWhen(email.startsAt, email.endsAt, email.timezone, lang);
+  const calendar = email.calendar
+    ? `<p>${escapeHtml(t.addToCalendar)} <a href="${escapeHtml(googleCalendarUrl(email.calendar.event))}">${escapeHtml(
+        t.googleCalendar,
+      )}</a> · <a href="${escapeHtml(email.calendar.icsUrl)}">${escapeHtml(t.appleCalendar)}</a></p>`
+    : "";
 
   const html = `
     <div lang="${lang}" style="font-family: system-ui, sans-serif; max-width: 480px;">
@@ -69,6 +77,7 @@ function appointmentEmail(kind: "confirmed" | "reminder", email: AppointmentEmai
         <strong>${escapeHtml(email.serviceName)}</strong>${withStaff}<br/>
         ${escapeHtml(when)}
       </p>
+      ${calendar}
       <p>${escapeHtml(cancelPrompt)} <a href="${escapeHtml(email.cancelUrl)}">${escapeHtml(t.cancelLink)}</a></p>
     </div>
   `;
@@ -80,7 +89,11 @@ function appointmentEmail(kind: "confirmed" | "reminder", email: AppointmentEmai
 }
 
 export async function sendBookingConfirmation(email: AppointmentEmail) {
-  return sendEmail({ to: email.to, ...appointmentEmail("confirmed", email) });
+  // The .ics makes Gmail, Apple Mail and Outlook offer "Add to calendar" themselves.
+  const attachments = email.calendar
+    ? [{ filename: "appointment.ics", content: buildIcs(email.calendar.event), contentType: "text/calendar" }]
+    : undefined;
+  return sendEmail({ to: email.to, ...appointmentEmail("confirmed", email), attachments });
 }
 
 export async function sendReminderEmail(email: AppointmentEmail) {
@@ -94,17 +107,19 @@ async function sendEmail({
   to,
   subject,
   html,
+  attachments,
 }: {
   to: string;
   subject: string;
   html: string;
+  attachments?: { filename: string; content: string; contentType: string }[];
 }) {
   if (!resend) {
     console.log("[email:dev]", { to, subject });
     return { ok: true as const, dev: true };
   }
 
-  const { error } = await resend.emails.send({ from: fromEmail, to, subject, html });
+  const { error } = await resend.emails.send({ from: fromEmail, to, subject, html, attachments });
   if (error) {
     console.error("[email:error]", error);
     return { ok: false as const, error: error.message };

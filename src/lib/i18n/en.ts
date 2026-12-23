@@ -36,6 +36,9 @@ export const en = {
     bookAnother: "Book another appointment",
     poweredBy: "Powered by BookSlot",
     frameTitle: "Book an appointment",
+    addToCalendar: "Add to calendar",
+    googleCalendar: "Google Calendar",
+    appleCalendar: "Apple / Outlook",
   },
   errors: {
     pickServiceDateTime: "Please pick a service, a date and a time.",
@@ -113,10 +116,18 @@ export const en = {
     reminderCancelPrompt: "Can't make it?",
     withStaff: "with {staff}",
     cancelLink: "Cancel appointment",
+    addToCalendar: "Add to calendar:",
+    googleCalendar: "Google Calendar",
+    appleCalendar: "Apple / Outlook",
   },
   /** Services a new shop starts with, named in its language. */
   defaults: {
     standardService: "Standard appointment",
     extendedService: "Extended appointment",
+  },
+  /** Text the shop sends from its own phone (dashboard → Appointments → SMS / WhatsApp). */
+  remind: {
+    message: "Hi {name}, a reminder of your appointment at {shop}: {service}, {when}. To cancel: {url}",
+    messageWithStaff: "Hi {name}, a reminder of your appointment at {shop}: {service} with {staff}, {when}. To cancel: {url}",
   },
 };
