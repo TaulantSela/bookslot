@@ -261,3 +261,29 @@ describe("webhook retries", () => {
     expect(await webhooks.recordEvent({ id: "shop_api_free", plan: "free" }, "ping", {})).toEqual([]);
   });
 });
+
+describe("rate limit", () => {
+  it("reports the shop's limit on every response and refuses with 429 once it is used up", async () => {
+    const ok = await routes.shop.GET(request("/api/v1/shop", proKey), noParams);
+    expect(ok.status).toBe(200);
+    expect(ok.headers.get("RateLimit-Limit")).toBe("120");
+    const remaining = Number(ok.headers.get("RateLimit-Remaining"));
+    expect(remaining).toBeGreaterThan(0);
+    expect(remaining).toBeLessThan(120);
+
+    // Use up the rest of this minute's calls for the shop.
+    const { eq } = await import("drizzle-orm");
+    await db.update(schema.rateLimits).set({ count: 120 }).where(eq(schema.rateLimits.key, "api:shop_api_pro"));
+
+    const limited = await routes.shop.GET(request("/api/v1/shop", proKey), noParams);
+    expect(limited.status).toBe(429);
+    expect(Number(limited.headers.get("Retry-After"))).toBeGreaterThan(0);
+    expect(limited.headers.get("RateLimit-Remaining")).toBe("0");
+    expect((await limited.json()).error.code).toBe("rate_limited");
+
+    // Other shops are counted on their own; a new window starts afresh.
+    expect((await routes.shop.GET(request("/api/v1/shop", freeKey), noParams)).status).toBe(403);
+    await db.update(schema.rateLimits).set({ resetAt: 0 }).where(eq(schema.rateLimits.key, "api:shop_api_pro"));
+    expect((await routes.shop.GET(request("/api/v1/shop", proKey), noParams)).status).toBe(200);
+  });
+});

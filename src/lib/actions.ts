@@ -1,6 +1,7 @@
 "use server";
 
 import { and, eq } from "drizzle-orm";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { db } from "@/db";
 import {
@@ -29,6 +30,7 @@ import {
 } from "@/lib/dashboard";
 import { MAX_EMBED_DOMAINS, parseEmbedDomains } from "@/lib/embed";
 import { newId, slugify } from "@/lib/id";
+import { LIMITS, clientAddress, hit, secondsUntilAllowed, waitText } from "@/lib/rate-limit";
 import { guessCurrency } from "@/lib/regional";
 import {
   bookingSchema,
@@ -43,6 +45,12 @@ export type { ActionState };
 export type { BookingResult };
 
 export type BookingActionState = ActionState & { booking?: BookingResult };
+
+/** The address the current request came from, for rate limits. */
+async function requestAddress() {
+  const requestHeaders = await headers();
+  return clientAddress((name) => requestHeaders.get(name));
+}
 
 export async function registerAction(
   _prev: ActionState,
@@ -59,6 +67,11 @@ export async function registerAction(
 
   if (!parsed.success) {
     return { error: "Please check your details and try again." };
+  }
+
+  const signups = await hit(`register:${await requestAddress()}`, LIMITS.register);
+  if (!signups.ok) {
+    return { error: `Too many sign-ups from your network. Try again in ${waitText(signups.resetSeconds)}.` };
   }
 
   const { name, email, password, shopName } = parsed.data;
@@ -153,8 +166,20 @@ export async function loginAction(
     return { error: "Invalid email or password." };
   }
 
+  // Only failed attempts count, per address and per account, and both are
+  // checked before the (slow) password hash runs.
+  const keys = [
+    `login:ip:${await requestAddress()}`,
+    `login:email:${parsed.data.email.trim().toLowerCase()}`,
+  ];
+  const wait = Math.max(...(await Promise.all(keys.map((key) => secondsUntilAllowed(key, LIMITS.login)))));
+  if (wait > 0) {
+    return { error: `Too many failed sign-in attempts. Try again in ${waitText(wait)}.` };
+  }
+
   const user = await getUserByEmail(parsed.data.email);
   if (!user || !(await verifyPassword(parsed.data.password, user.passwordHash))) {
+    await Promise.all(keys.map((key) => hit(key, LIMITS.login)));
     return { error: "Invalid email or password." };
   }
 
@@ -195,6 +220,16 @@ export async function createBookingAction(
     .limit(1);
 
   if (!shop) return { error: "Shop not found." };
+
+  // Slows down anyone filling a shop's calendar with fake bookings.
+  const attempts = await hit(`booking:${shop.id}:${await requestAddress()}`, LIMITS.booking);
+  if (!attempts.ok) {
+    return {
+      error: `Too many bookings from your connection. Try again in ${waitText(attempts.resetSeconds)}${
+        shop.phone ? ` or call ${shop.phone}` : ""
+      }.`,
+    };
+  }
 
   const result = await createBooking({
     shop,

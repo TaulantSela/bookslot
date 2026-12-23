@@ -43,6 +43,13 @@
       "when": 1794570474324,
       "tag": "0005_api_and_webhooks",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1798045689612,
+      "tag": "0006_rate_limits",
+      "breakpoints": true
     }
   ]
 }

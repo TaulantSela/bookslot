@@ -48,7 +48,7 @@ export async function authenticateApiKey(request: Request): Promise<ApiAuth> {
   }
 
   const [row] = await db
-    .select({ keyId: apiKeys.id, shop: shops })
+    .select({ keyId: apiKeys.id, lastUsedAt: apiKeys.lastUsedAt, shop: shops })
     .from(apiKeys)
     .innerJoin(shops, eq(apiKeys.shopId, shops.id))
     .where(and(eq(apiKeys.hash, hashApiKey(key)), isNull(apiKeys.revokedAt)))
@@ -66,6 +66,11 @@ export async function authenticateApiKey(request: Request): Promise<ApiAuth> {
     };
   }
 
-  await db.update(apiKeys).set({ lastUsedAt: new Date() }).where(eq(apiKeys.id, row.keyId));
+  // "Last used" is shown in the dashboard to the minute, so a busy key is
+  // written at most once a minute instead of on every request.
+  const now = new Date();
+  if (!row.lastUsedAt || now.getTime() - row.lastUsedAt.getTime() >= 60_000) {
+    await db.update(apiKeys).set({ lastUsedAt: now }).where(eq(apiKeys.id, row.keyId));
+  }
   return { ok: true, shop: row.shop, keyId: row.keyId };
 }
