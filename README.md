@@ -95,6 +95,8 @@ Create a key under **Dashboard → Developers** and call `/api/v1` from your ser
 | `GET`, `POST /api/v1/appointments` | List or create bookings (same checks as the widget) |
 | `GET`, `PATCH /api/v1/appointments/:id` | Read one, or set its `status` to `cancelled`, `completed` or `confirmed` |
 
+Each shop can make 120 requests a minute (all its keys together); responses carry `RateLimit-Limit`, `RateLimit-Remaining` and `RateLimit-Reset`, and past the limit the API answers 429 with `Retry-After`.
+
 Up to five webhook URLs per shop receive `appointment.created`, `appointment.cancelled` and `appointment.completed`, signed with HMAC-SHA256 (`BookSlot-Signature: t=…,v1=…`). Failed deliveries retry with backoff: when the shop's next event is sent, and from the daily cron. In production, webhook URLs must be public `https` addresses. Full reference: [`/docs/api`](https://bookslot.taulantsela.com/docs/api).
 
 ## Plans
@@ -125,7 +127,8 @@ npx tsx --env-file=.env.local scripts/set-plan.ts your-shop-slug pro
 2. **Data:** Drizzle ORM over libSQL: a SQLite file locally, Turso in production. Migrations live in `drizzle/` and run as part of `npm run build`.
 3. **Booking UI:** one React component (`src/components/booking-widget.tsx`) serves both `/book/[slug]` and `/embed/[slug]`. It loads free times from `/api/availability`, computed in the shop's time zone from weekly hours, breaks, date overrides, staff hours, time off and booking rules (`src/lib/slots.ts`, `src/lib/booking.ts`).
 4. **Embed:** `/widget.js` (`src/lib/widget-script.ts`) is a dependency-free script that mounts the `/embed/[slug]` iframe and talks to it by `postMessage` (resize, prefill, events). `src/proxy.ts` sets each embed's `frame-ancestors` from the shop's allowed sites; every other page sends `frame-ancestors 'none'`.
-5. **Email and cron:** Resend sends the confirmation on booking. A Vercel cron (`vercel.json`, daily at 07:00 UTC) calls `/api/cron/reminders`, which sends due reminders and retries failing webhook deliveries.
+5. **Rate limits:** fixed-window counters in the `rate_limits` table (`src/lib/rate-limit.ts`): 120 API calls a minute per shop, 10 bookings an hour from one address to one shop, 10 failed sign-ins per 15 minutes per address and per account, 5 sign-ups an hour per address.
+6. **Email and cron:** Resend sends the confirmation on booking. A Vercel cron (`vercel.json`, daily at 07:00 UTC) calls `/api/cron/reminders`, which sends due reminders and retries failing webhook deliveries.
 
 ## Run locally
 

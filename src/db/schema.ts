@@ -223,6 +223,17 @@ export const webhookDeliveries = sqliteTable(
   (table) => [index("webhook_deliveries_due").on(table.status, table.nextAttemptAt)],
 );
 
+/**
+ * Fixed-window request counters (src/lib/rate-limit.ts), one row per key
+ * such as "api:<shop id>" or "login:<ip>". Expired rows are pruned as it goes.
+ */
+export const rateLimits = sqliteTable("rate_limits", {
+  key: text("key").primaryKey(),
+  count: integer("count").notNull(),
+  /** When the window ends, in epoch milliseconds. */
+  resetAt: integer("reset_at").notNull(),
+});
+
 export const usersRelations = relations(users, ({ many }) => ({
   shops: many(shops),
 }));

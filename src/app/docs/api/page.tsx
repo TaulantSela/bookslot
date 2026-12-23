@@ -56,7 +56,8 @@ export default function ApiDocsPage() {
         <h2 className="mt-10 text-xl font-semibold text-zinc-900">Conventions</h2>
         <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-zinc-700">
           <li>JSON in and out. Instants are ISO 8601 in UTC (<code>startsAt</code>); dates and times you send are wall-clock in the shop&apos;s timezone (<code>date</code>, <code>time</code>).</li>
-          <li>Errors look like <code>{`{ "error": { "code": "slot_taken", "message": "…" } }`}</code> with a matching HTTP status: 400 bad query, 401 bad key, 403 not on Pro, 404 not found, 409 conflict, 422 invalid booking.</li>
+          <li>Errors look like <code>{`{ "error": { "code": "slot_taken", "message": "…" } }`}</code> with a matching HTTP status: 400 bad query, 401 bad key, 403 not on Pro, 404 not found, 409 conflict, 422 invalid booking, 429 rate limited.</li>
+          <li>Each shop can make 120 requests a minute, all of its keys together. Every response says where you are with <code>RateLimit-Limit</code>, <code>RateLimit-Remaining</code> and <code>RateLimit-Reset</code> (seconds until the minute resets); past the limit you get a 429 with <code>Retry-After</code>.</li>
           <li>Lists return <code>{`{ "data": [...] }`}</code>; paged lists add <code>nextCursor</code>.</li>
           <li>New fields can appear in responses at any time; existing ones won&apos;t be renamed or removed.</li>
         </ul>
