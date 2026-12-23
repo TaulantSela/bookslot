@@ -15,6 +15,7 @@ The Pro site goes further:
 - **Service switching:** the clinic's own treatment list switches the widget's service.
 - **Booking events:** a booking shows up in the clinic's page through the `booked` event.
 - **Allowed websites:** only `localhost:3001` (and BookSlot itself) may embed the clinic's widget.
+- **API and webhooks:** on `/demo/dental`, a booking shows the signed `appointment.created` webhook and the `GET /api/v1/appointments/:id` call the clinic's server makes (see [Live API demo](#live-api-demo)).
 
 The Next.js site uses the [`@bookslot/react`](../packages/react) package (`npm install @bookslot/react`). Inside this repo the import resolves to the package source, so the example always runs the current code.
 
@@ -56,3 +57,22 @@ NEXT_PUBLIC_BOOKSLOT_URL=http://localhost:3100 npm run example:pro
 ```
 
 Owner logins for both businesses use the password `demo12345`: `barber@example.com` and `dental@example.com`.
+
+## Live API demo
+
+`seed-examples.ts` also gives Bright Smile Dental what the **Behind the scenes** panel on `/demo/dental` needs:
+- **An API key:** derived from `AUTH_SECRET` (`src/lib/demo.ts`), so the server can use it without storing it. Only its hash is in the database, like any key.
+- **A webhook:** to `NEXT_PUBLIC_APP_URL` + `/api/demo/webhook`. That receiver checks the signature, as a real clinic's server would.
+
+After a booking, the page polls `/api/demo/activity`. It answers only for the demo clinic, and only for bookings from the last hour.
+
+The seed has to run with the env of the deployment that serves the demo, so the key and the webhook address match it. For production, from the repo root:
+
+```bash
+cd ~/Personal/Projects/bookslot
+vercel env pull .env.production.local --environment=production
+npx tsx --env-file=.env.production.local scripts/seed-examples.ts
+rm .env.production.local
+```
+
+Running it again changes nothing. It skips the API demo, saying so, if `AUTH_SECRET` is missing. Locally (`npm run dev`) the webhook goes to `http://localhost:3000`. Production refuses that address, so the panel needs a public URL there.
