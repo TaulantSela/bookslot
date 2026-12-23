@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { LANGUAGES } from "@/lib/i18n";
 import { isValidCurrency, isValidTimeZone } from "@/lib/regional";
 import { isValidDateString, isValidTimeString } from "@/lib/slots-internal";
 
@@ -54,6 +55,7 @@ export const shopSettingsSchema = z.object({
   reminderHoursBefore: z.coerce.number().int().min(1).max(168),
   timezone,
   currency,
+  language: z.enum(LANGUAGES, { message: "Pick a language for clients." }),
 });
 
 export const bookingRulesSchema = z.object({

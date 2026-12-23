@@ -18,8 +18,9 @@ import {
   type CustomerInput,
 } from "@/lib/booking-form";
 import { buildCancelUrl, sendBookingConfirmation } from "@/lib/email";
+import { fill, stringsFor, toLang, type Lang } from "@/lib/i18n";
+import { formatWhen } from "@/lib/i18n/format";
 import { newId } from "@/lib/id";
-import { formatAppointmentRange } from "@/lib/slots";
 import { isValidDateString } from "@/lib/slots-internal";
 
 export type BookingResult = {
@@ -31,8 +32,10 @@ export type BookingResult = {
   staffName: string | null;
   startsAt: string;
   endsAt: string;
-  /** Human-readable date and time range in the shop's timezone. */
+  /** Human-readable date and time range in the shop's timezone, in the booking's language. */
   when: string;
+  /** Language the client booked in; their emails and cancel page use it. */
+  language: Lang;
 };
 
 export type BookingFailure = {
@@ -47,7 +50,7 @@ export type BookingFailure = {
     | "slot_taken";
 };
 
-export const SLOT_TAKEN_ERROR = "That time slot is no longer available.";
+export const SLOT_TAKEN_ERROR = stringsFor("en").errors.slotTaken;
 
 /**
  * Books one appointment after checking everything on the server: the plan's
@@ -62,6 +65,8 @@ export async function createBooking({
   staffId,
   customer: customerInput,
   answers: answerInput = {},
+  language,
+  errorLanguage,
 }: {
   shop: Shop;
   serviceId: string;
@@ -75,20 +80,28 @@ export async function createBooking({
   customer: CustomerInput;
   /** Answers to the shop's custom questions, keyed by question key. */
   answers?: Record<string, unknown>;
+  /** The client's language (en | mk | sq). Defaults to the shop's. */
+  language?: string | null;
+  /** Language of the error messages; defaults to `language`. The API sends English. */
+  errorLanguage?: Lang;
 }): Promise<{ booking: BookingResult } | BookingFailure> {
-  const checkedCustomer = validateCustomer(standardFields(shop), customerInput);
+  const lang = toLang(language, toLang(shop.language, "en"));
+  const errorLang = errorLanguage ?? lang;
+  const t = stringsFor(errorLang).errors;
+
+  const checkedCustomer = validateCustomer(standardFields(shop), customerInput, errorLang);
   if ("error" in checkedCustomer) return { error: checkedCustomer.error, code: "invalid_customer" };
   const customer = checkedCustomer.customer;
 
-  const checkedAnswers = validateAnswers(await getFormFields(shop), answerInput);
+  const checkedAnswers = validateAnswers(await getFormFields(shop), answerInput, errorLang);
   if ("error" in checkedAnswers) return { error: checkedAnswers.error, code: "invalid_answers" };
 
   if (!isValidDateString(date)) {
-    return { error: "Please pick a valid date.", code: "invalid_date" };
+    return { error: t.invalidDate, code: "invalid_date" };
   }
 
   if (!(await isAcceptingOnlineBookings(shop))) {
-    return { error: noOnlineBookingsMessage(shop), code: "limit_reached" };
+    return { error: noOnlineBookingsMessage(shop, errorLang), code: "limit_reached" };
   }
 
   const [service] = await db
@@ -97,7 +110,7 @@ export async function createBooking({
     .where(and(eq(services.id, serviceId), eq(services.shopId, shop.id)))
     .limit(1);
   if (!service || !service.active) {
-    return { error: "Service not available.", code: "service_unavailable" };
+    return { error: t.serviceUnavailable, code: "service_unavailable" };
   }
 
   const team = await getActiveStaff(shop.id);
@@ -105,7 +118,7 @@ export async function createBooking({
     const member = team.find((m) => m.id === staffId);
     if (!member || !offersService(member, service.id)) {
       return {
-        error: `That ${shop.staffLabel.toLowerCase()} isn't available for ${service.name}.`,
+        error: fill(t.staffUnavailable, { staff: shop.staffLabel.toLowerCase(), service: service.name }),
         code: "staff_unavailable",
       };
     }
@@ -115,7 +128,7 @@ export async function createBooking({
   // actually offers (inside working hours, in the future, on the grid).
   const slots = await getSlotsForDay({ shop, service, date, staffId: staffId || undefined });
   const slot = slots.find((s) => s.label === time);
-  if (!slot) return { error: SLOT_TAKEN_ERROR, code: "slot_taken" };
+  if (!slot) return { error: t.slotTaken, code: "slot_taken" };
 
   // Free staff for the slot, least busy first; null in shops without staff.
   const candidates: (string | null)[] = team.length === 0 ? [null] : slot.staffIds;
@@ -138,13 +151,14 @@ export async function createBooking({
       notes: customer.notes,
       answers: checkedAnswers.answers,
       cancelToken,
+      language: lang,
     });
     if (ok) {
       bookedWith = candidate;
       break;
     }
   }
-  if (bookedWith === undefined) return { error: SLOT_TAKEN_ERROR, code: "slot_taken" };
+  if (bookedWith === undefined) return { error: t.slotTaken, code: "slot_taken" };
 
   const staffName = team.find((m) => m.id === bookedWith)?.name ?? null;
 
@@ -159,6 +173,7 @@ export async function createBooking({
       endsAt: slot.end,
       timezone: shop.timezone,
       cancelUrl: buildCancelUrl(cancelToken),
+      language: lang,
     });
   }
 
@@ -171,7 +186,8 @@ export async function createBooking({
       staffName,
       startsAt: slot.start.toISOString(),
       endsAt: slot.end.toISOString(),
-      when: formatAppointmentRange(slot.start, slot.end, shop.timezone),
+      when: formatWhen(slot.start, slot.end, shop.timezone, lang),
+      language: lang,
     },
   };
 }

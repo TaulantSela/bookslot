@@ -582,6 +582,37 @@ describe("getPublicBookingContext", () => {
     expect(context?.bookingOpen).toBe(true);
     expect(context?.closedMessage).toBeUndefined();
   });
+
+  it("speaks the shop's language unless another one is asked for", async () => {
+    await db.update(schema.shops).set({ language: "mk" }).where(eq(schema.shops.id, shop.id));
+    try {
+      const shopDefault = await booking.getPublicBookingContext(shop.id);
+      expect(shopDefault?.lang).toBe("mk");
+      expect(shopDefault?.strings.submit).toBe("Потврди термин");
+      expect(shopDefault?.staffLabel).toBe("Вработен");
+      expect(shopDefault?.services[0].durationLabel).toBe("30 мин");
+
+      const albanian = await booking.getPublicBookingContext(shop.id, "sq");
+      expect(albanian?.lang).toBe("sq");
+      expect(albanian?.strings.anyone).toBe("Kushdo");
+
+      // Anything else falls back to the shop's setting.
+      expect((await booking.getPublicBookingContext(shop.id, "de"))?.lang).toBe("mk");
+    } finally {
+      await db.update(schema.shops).set({ language: "en" }).where(eq(schema.shops.id, shop.id));
+    }
+  });
+});
+
+describe("booking language", () => {
+  it("stores the language a booking was made in, defaulting to English", async () => {
+    const english = newId("cancel");
+    const albanian = newId("cancel");
+    expect(await book(shop.id, at(TUESDAY, "15:00"), 30, { cancelToken: english })).toBe(true);
+    expect(await book(shop.id, at(TUESDAY, "16:00"), 30, { cancelToken: albanian, language: "sq" })).toBe(true);
+    expect((await booking.getAppointmentByCancelToken(english))?.appointment.language).toBe("en");
+    expect((await booking.getAppointmentByCancelToken(albanian))?.appointment.language).toBe("sq");
+  });
 });
 
 describe("canCustomerCancel", () => {

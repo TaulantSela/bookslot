@@ -6,8 +6,13 @@ import {
   type BookingActionState,
   type BookingResult,
 } from "@/lib/actions";
-import { formatMinutes } from "@/lib/duration";
+import type { Lang, WidgetStrings } from "@/lib/i18n";
 import { formatInTimeZone } from "@/lib/slots";
+
+/** "with {staff}" + { staff: "Sam" }. Same as fill() in src/lib/i18n, kept here so the strings stay server-side. */
+function fill(template: string, values: Record<string, string>) {
+  return template.replace(/\{(\w+)\}/g, (match, key: string) => values[key] ?? match);
+}
 
 type Service = {
   id: string;
@@ -15,6 +20,8 @@ type Service = {
   durationMinutes: number;
   /** Formatted on the server in the shop's currency; null = no price shown. */
   priceLabel: string | null;
+  /** "45 min", formatted on the server in the widget's language. */
+  durationLabel: string;
 };
 
 /** How the embed talks to the page that hosts it (see public/widget docs). */
@@ -41,6 +48,10 @@ function offers(member: StaffOption, serviceId: string) {
 }
 
 type Props = {
+  /** Language the widget is shown in; sent with the booking. */
+  lang: Lang;
+  /** Its texts in that language (src/lib/i18n). */
+  t: WidgetStrings;
   shopSlug: string;
   shopName: string;
   timezone: string;
@@ -55,8 +66,8 @@ type Props = {
   fields?: WidgetFields;
   /** People customers can book with. Empty = the shop is one calendar. */
   staff?: StaffOption[];
-  /** What staff are called, e.g. "Barber". */
-  staffLabel?: string;
+  /** What staff are called, e.g. "Barber" (already translated if it was the default). */
+  staffLabel: string;
   /** "auto" hides the staff picker and assigns someone free. */
   staffChoice?: "choose" | "auto";
   /** Preselected service (already validated against `services`). */
@@ -98,17 +109,19 @@ function CustomQuestion({
   field,
   value,
   onChange,
+  t,
 }: {
   field: WidgetQuestion;
   value: Answer | undefined;
   onChange: (value: Answer) => void;
+  t: WidgetStrings;
 }) {
   const id = `field_${field.key}`;
   const hint = field.helpText ? <p className={`mt-1 ${styles.muted}`}>{field.helpText}</p> : null;
   const label = (
     <>
       {field.label}
-      {field.required ? "" : " (optional)"}
+      {field.required ? "" : ` ${t.optional}`}
     </>
   );
 
@@ -146,7 +159,7 @@ function CustomQuestion({
           required={field.required}
           className={styles.field}
         >
-          <option value="">Choose…</option>
+          <option value="">{t.choose}</option>
           {(field.options ?? []).map((option) => (
             <option key={option} value={option}>
               {option}
@@ -215,6 +228,8 @@ function clip(value: unknown, max: number) {
 }
 
 export function BookingWidget({
+  lang,
+  t,
   shopSlug,
   shopName,
   timezone,
@@ -222,7 +237,7 @@ export function BookingWidget({
   lastBookableDate,
   fields = DEFAULT_FIELDS,
   staff = [],
-  staffLabel = "Staff member",
+  staffLabel,
   staffChoice = "choose",
   embed = false,
   bookingOpen = true,
@@ -445,11 +460,11 @@ export function BookingWidget({
   let body: React.ReactNode;
 
   if (services.length === 0) {
-    body = <p className={styles.muted}>Online booking is not available yet.</p>;
+    body = <p className={styles.muted}>{t.noServices}</p>;
   } else if (!bookingOpen) {
     body = (
       <p className={styles.muted}>
-        {closedMessage ?? "Online booking is not available right now."}
+        {closedMessage ?? t.unavailable}
       </p>
     );
   } else if (booked) {
@@ -458,24 +473,24 @@ export function BookingWidget({
         <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--bs-primary)_15%,var(--bs-surface))] text-xl text-[var(--bs-primary)]">
           ✓
         </div>
-        <h2 className="mt-4 text-xl font-semibold">You&apos;re booked</h2>
+        <h2 className="mt-4 text-xl font-semibold">{t.booked}</h2>
         <p className="mt-2 text-sm">
           <span className="font-medium">{booked.serviceName}</span>
-          {booked.staffName && <> with {booked.staffName}</>}
+          {booked.staffName && <> {fill(t.withStaff, { staff: booked.staffName })}</>}
           <br />
           {booked.when}
         </p>
         <p className={`mt-2 ${styles.muted}`}>
           {customer.customerEmail
-            ? `A confirmation is on its way to ${customer.customerEmail}.`
-            : `${shopName} will see your booking right away.`}
+            ? fill(t.confirmationSent, { email: customer.customerEmail })
+            : fill(t.shopWillSee, { shop: shopName })}
         </p>
         <button
           type="button"
           onClick={bookAnother}
           className="mt-6 text-sm text-[var(--bs-primary)] hover:underline"
         >
-          Book another appointment
+          {t.bookAnother}
         </button>
       </div>
     );
@@ -487,9 +502,10 @@ export function BookingWidget({
         <input type="hidden" name="staffId" value={showStaff ? staffId : ""} />
         <input type="hidden" name="date" value={date} />
         <input type="hidden" name="time" value={time} />
+        <input type="hidden" name="lang" value={lang} />
 
         <div>
-          <span className={styles.label}>Service</span>
+          <span className={styles.label}>{t.service}</span>
           <div className="grid gap-2">
             {services.map((service) => (
               <button
@@ -505,7 +521,7 @@ export function BookingWidget({
               >
                 <div className="font-medium">{service.name}</div>
                 <div className="text-[var(--bs-muted)]">
-                  {formatMinutes(service.durationMinutes)}
+                  {service.durationLabel}
                   {service.priceLabel ? ` · ${service.priceLabel}` : ""}
                 </div>
               </button>
@@ -517,7 +533,7 @@ export function BookingWidget({
           <div>
             <span className={styles.label}>{staffLabel}</span>
             <div className="flex flex-wrap gap-2">
-              {[{ id: "", name: "Anyone" }, ...staffForService].map((member) => (
+              {[{ id: "", name: t.anyone }, ...staffForService].map((member) => (
                 <button
                   key={member.id || "anyone"}
                   type="button"
@@ -536,7 +552,7 @@ export function BookingWidget({
 
         <div>
           <label htmlFor="date" className={styles.label}>
-            Date
+            {t.date}
           </label>
           <input
             id="date"
@@ -551,22 +567,22 @@ export function BookingWidget({
         </div>
 
         <div>
-          <span className={styles.label}>Time</span>
+          <span className={styles.label}>{t.time}</span>
           {loadingSlots ? (
-            <p className={styles.muted}>Loading available times…</p>
+            <p className={styles.muted}>{t.loadingTimes}</p>
           ) : slotsError ? (
-            <p className="text-sm text-red-600">
-              Couldn&apos;t load available times. Please try again.
-            </p>
+            <p className="text-sm text-red-600">{t.timesFailed}</p>
           ) : slots.length === 0 ? (
             <p className={styles.muted}>
               {!date
-                ? "Pick a date first."
+                ? t.pickDateFirst
                 : closedDay
-                  ? `Closed on this day${closedDay.label ? ` (${closedDay.label})` : ""}. Please pick another date.`
+                  ? closedDay.label
+                    ? fill(t.closedDayLabel, { label: closedDay.label })
+                    : t.closedDay
                   : lastBookableDate && date > lastBookableDate
-                    ? "Bookings aren't open that far ahead yet."
-                    : "No available times on this day."}
+                    ? t.tooFarAhead
+                    : t.noTimes}
             </p>
           ) : (
             <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
@@ -589,7 +605,7 @@ export function BookingWidget({
 
         <div>
           <label htmlFor="customerName" className={styles.label}>
-            Your name
+            {t.yourName}
           </label>
           <input
             id="customerName"
@@ -605,7 +621,7 @@ export function BookingWidget({
         {fields.phone !== "hidden" && (
           <div>
             <label htmlFor="customerPhone" className={styles.label}>
-              Phone{fields.phone === "optional" ? " (optional)" : ""}
+              {t.phone}{fields.phone === "optional" ? ` ${t.optional}` : ""}
             </label>
             <input
               id="customerPhone"
@@ -623,7 +639,7 @@ export function BookingWidget({
         {fields.email !== "hidden" && (
           <div>
             <label htmlFor="customerEmail" className={styles.label}>
-              Email{fields.email === "optional" ? " (optional)" : ""}
+              {t.email}{fields.email === "optional" ? ` ${t.optional}` : ""}
             </label>
             <input
               id="customerEmail"
@@ -644,13 +660,14 @@ export function BookingWidget({
             field={field}
             value={answers[field.key]}
             onChange={(value) => setAnswers((prev) => ({ ...prev, [field.key]: value }))}
+            t={t}
           />
         ))}
 
         {fields.notes !== "hidden" && (
           <div>
             <label htmlFor="notes" className={styles.label}>
-              Notes{fields.notes === "optional" ? " (optional)" : ""}
+              {t.notes}{fields.notes === "optional" ? ` ${t.optional}` : ""}
             </label>
             <textarea
               id="notes"
@@ -672,7 +689,7 @@ export function BookingWidget({
           disabled={pending || !time || !date || !serviceId}
           className={styles.primaryButton}
         >
-          {pending ? "Booking…" : "Confirm booking"}
+          {pending ? t.submitting : t.submit}
         </button>
       </form>
     );
@@ -681,6 +698,7 @@ export function BookingWidget({
   return (
     <div
       ref={rootRef}
+      lang={lang}
       className={`bookslot bg-[var(--bs-bg)] text-[var(--bs-text)] ${
         embed
           ? "p-4"
@@ -691,7 +709,7 @@ export function BookingWidget({
       {!embed && (
         <div className="mb-6">
           <h1 className="text-2xl font-semibold">{shopName}</h1>
-          <p className={`mt-1 ${styles.muted}`}>Book an appointment online</p>
+          <p className={`mt-1 ${styles.muted}`}>{t.heading}</p>
         </div>
       )}
 
@@ -704,7 +722,7 @@ export function BookingWidget({
           rel="noopener"
           className="mt-6 block text-center text-xs text-[var(--bs-muted)] hover:underline"
         >
-          Powered by BookSlot
+          {t.poweredBy}
         </a>
       )}
     </div>

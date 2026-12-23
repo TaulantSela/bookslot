@@ -5,6 +5,7 @@ import { apiAppointmentColumns, loadApiAppointment, toApiAppointment } from "@/l
 import { apiError, json, readJsonBody, withApiKey } from "@/lib/api-http";
 import { APPOINTMENT_STATUSES } from "@/lib/appointment-status";
 import { createBooking, type BookingFailure } from "@/lib/create-booking";
+import { LANGUAGES, isLang } from "@/lib/i18n";
 import { emitAppointmentEvent } from "@/lib/webhooks";
 
 const MAX_LIMIT = 100;
@@ -95,8 +96,10 @@ const FAILURE_STATUS: Record<BookingFailure["code"], number> = {
  * POST /api/v1/appointments
  * { "service": "svc_…", "date": "2026-11-16", "time": "10:00", "staff": "stf_…"?,
  *   "customer": { "name": "…", "phone": "…", "email": "…", "notes": "…" },
- *   "answers": { "<question key>": "…" } }
+ *   "answers": { "<question key>": "…" }, "language": "mk"? }
  * Same checks as the widget: the time must be one of the offered slots.
+ * `language` (en | mk | sq, default the shop's) is what the client's emails
+ * and cancel page use; error messages stay in English.
  */
 export const POST = withApiKey(async ({ request, shop }) => {
   const body = await readJsonBody(request);
@@ -111,6 +114,9 @@ export const POST = withApiKey(async ({ request, shop }) => {
   if (!text(body.service) || !text(body.date) || !/^\d{2}:\d{2}$/.test(text(body.time))) {
     return apiError(422, "invalid_request", "service, date (yyyy-MM-dd) and time (HH:mm) are required.");
   }
+  if (body.language !== undefined && !isLang(body.language)) {
+    return apiError(422, "invalid_request", `language must be one of: ${LANGUAGES.join(", ")}.`);
+  }
 
   const result = await createBooking({
     shop,
@@ -120,6 +126,8 @@ export const POST = withApiKey(async ({ request, shop }) => {
     staffId: text(body.staff) || undefined,
     customer,
     answers,
+    language: isLang(body.language) ? body.language : undefined,
+    errorLanguage: "en",
   });
   if (!("booking" in result)) return apiError(FAILURE_STATUS[result.code], result.code, result.error);
 

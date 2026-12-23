@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { formatInTimeZone } from "date-fns-tz";
 import { redirect } from "next/navigation";
 import { getDashboardContext, saveShopSettingsAction } from "@/lib/actions";
+import { LANGUAGES, LANGUAGE_NAMES, toLang } from "@/lib/i18n";
 import { currencyLabel, listCurrencies, listTimeZones } from "@/lib/regional";
 import { ActionForm } from "@/components/action-form";
 import { Select } from "@/components/select";
@@ -16,6 +17,7 @@ export default async function SettingsPage() {
 
   const timezones = listTimeZones().map((tz) => ({ value: tz, label: tz.replaceAll("_", " ") }));
   const currencies = listCurrencies().map((code) => ({ value: code, label: currencyLabel(code) }));
+  const languages = LANGUAGES.map((code) => ({ value: code, label: LANGUAGE_NAMES[code] }));
 
   return (
     <div className="space-y-6">
@@ -59,6 +61,14 @@ export default async function SettingsPage() {
             <Select id="currency" name="currency" defaultValue={shop.currency} options={currencies} />
             <p className="mt-1 text-xs text-zinc-500">
               Prices are shown in it. Changing it doesn&apos;t convert existing prices.
+            </p>
+          </div>
+          <div>
+            <Label htmlFor="language">Language for clients</Label>
+            <Select id="language" name="language" defaultValue={toLang(shop.language, "en")} options={languages} />
+            <p className="mt-1 text-xs text-zinc-500">
+              Your booking page, widget and client emails. Clients can switch on the booking page, and a website
+              can set <code>data-lang</code>. Write your services in the language your clients read.
             </p>
           </div>
           <div>

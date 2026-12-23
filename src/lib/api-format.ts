@@ -23,6 +23,8 @@ export type ApiAppointment = {
   notes: string | null;
   /** Custom question answers keyed by question key. */
   answers: Record<string, string | number | boolean>;
+  /** Language the client booked in (en | mk | sq): their emails and cancel page use it. */
+  language: string;
   createdAt: string;
 };
 
@@ -47,6 +49,7 @@ export function toApiAppointment({ appointment: a, serviceName, staffName, timez
     customer: { name: a.customerName, phone: a.customerPhone || null, email: a.customerEmail },
     notes: a.notes,
     answers: Object.fromEntries((a.answers ?? []).map((answer) => [answer.key, answer.value])),
+    language: a.language,
     createdAt: a.createdAt.toISOString(),
   };
 }

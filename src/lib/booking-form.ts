@@ -1,4 +1,5 @@
 import type { BookingAnswer, FormField, Shop } from "@/db/schema";
+import { fill, stringsFor, type Lang } from "@/lib/i18n";
 import { isValidDateString } from "@/lib/slots-internal";
 
 // The booking form: the standard fields (name, phone, email, notes) that
@@ -70,29 +71,31 @@ const str = (value: unknown) => (typeof value === "string" ? value.trim() : "");
 export function validateCustomer(
   fields: StandardFields,
   input: CustomerInput,
+  lang: Lang = "en",
 ):
   | { customer: { name: string; phone: string; email: string | null; notes: string | null } }
   | { error: string } {
+  const t = stringsFor(lang).errors;
   const name = str(input.name);
-  if (name.length < 2 || name.length > 80) return { error: "Please enter your name." };
+  if (name.length < 2 || name.length > 80) return { error: t.name };
 
   const phone = fields.phone === "hidden" ? "" : str(input.phone);
   if (fields.phone === "required" && phone.length < 5) {
-    return { error: "Please enter your phone number." };
+    return { error: t.phone };
   }
   if (phone && (phone.length < 5 || phone.length > 30)) {
-    return { error: "Please enter a valid phone number." };
+    return { error: t.phoneInvalid };
   }
 
   const email = fields.email === "hidden" ? "" : str(input.email);
-  if (fields.email === "required" && !email) return { error: "Please enter your email." };
+  if (fields.email === "required" && !email) return { error: t.email };
   if (email && (email.length > 120 || !EMAIL_PATTERN.test(email))) {
-    return { error: "Please enter a valid email address." };
+    return { error: t.emailInvalid };
   }
 
   const notes = fields.notes === "hidden" ? "" : str(input.notes);
-  if (fields.notes === "required" && !notes) return { error: "Please add a note." };
-  if (notes.length > 500) return { error: "Notes can be up to 500 characters." };
+  if (fields.notes === "required" && !notes) return { error: t.notes };
+  if (notes.length > 500) return { error: t.notesTooLong };
 
   return { customer: { name, phone, email: email || null, notes: notes || null } };
 }
@@ -101,34 +104,37 @@ export function validateCustomer(
 function readAnswer(
   field: Pick<FormField, "type" | "label" | "required" | "options">,
   raw: unknown,
+  lang: Lang,
 ): { value: BookingAnswer["value"] | null } | { error: string } {
+  const t = stringsFor(lang).errors;
+  const label = field.label;
   const type = isFieldType(field.type) ? field.type : "text";
 
   if (type === "checkbox") {
     const checked = raw === true || raw === "on" || raw === "true" || raw === "yes";
-    if (field.required && !checked) return { error: `Please tick “${field.label}”.` };
+    if (field.required && !checked) return { error: fill(t.tick, { label }) };
     return { value: checked };
   }
 
   const text = typeof raw === "number" ? String(raw) : str(raw);
   if (!text) {
-    return field.required ? { error: `Please answer “${field.label}”.` } : { value: null };
+    return field.required ? { error: fill(t.answer, { label }) } : { value: null };
   }
   if (text.length > TEXT_LIMITS[type]) {
-    return { error: `“${field.label}” can be up to ${TEXT_LIMITS[type]} characters.` };
+    return { error: fill(t.tooLong, { label, max: TEXT_LIMITS[type] }) };
   }
 
   switch (type) {
     case "number": {
       const number = Number(text.replace(",", "."));
-      return Number.isFinite(number) ? { value: number } : { error: `“${field.label}” must be a number.` };
+      return Number.isFinite(number) ? { value: number } : { error: fill(t.number, { label }) };
     }
     case "select":
       return (field.options ?? []).includes(text)
         ? { value: text }
-        : { error: `Please pick one of the options for “${field.label}”.` };
+        : { error: fill(t.option, { label }) };
     case "date":
-      return isValidDateString(text) ? { value: text } : { error: `“${field.label}” must be a date.` };
+      return isValidDateString(text) ? { value: text } : { error: fill(t.date, { label }) };
     default:
       return { value: text };
   }
@@ -142,10 +148,11 @@ function readAnswer(
 export function validateAnswers(
   fields: Pick<FormField, "key" | "type" | "label" | "required" | "options">[],
   raw: Record<string, unknown>,
+  lang: Lang = "en",
 ): { answers: BookingAnswer[] } | { error: string } {
   const answers: BookingAnswer[] = [];
   for (const field of fields) {
-    const result = readAnswer(field, raw[field.key]);
+    const result = readAnswer(field, raw[field.key], lang);
     if ("error" in result) return result;
     if (result.value !== null) answers.push({ key: field.key, label: field.label, value: result.value });
   }

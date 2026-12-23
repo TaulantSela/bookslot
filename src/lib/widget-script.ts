@@ -18,6 +18,8 @@ export function widgetScript(base: string) {
   var BASE_ORIGIN = new URL(BASE).origin;
   var THEME_KEYS = ["primary", "background", "text", "radius", "font", "scheme"];
   var EVENTS = ["ready", "resize", "booked", "error"];
+  // The frame's accessible title per language (lang: en, mk, sq; free on every plan).
+  var TITLES = { en: "Book an appointment", mk: "Закажете термин", sq: "Rezervoni një termin" };
 
   function createApi() {
     var instances = {};
@@ -51,10 +53,11 @@ export function widgetScript(base: string) {
       });
       if (options.service) query.set("service", String(options.service));
       if (options.staff) query.set("staff", String(options.staff));
+      if (options.lang) query.set("lang", String(options.lang));
 
       var iframe = document.createElement("iframe");
       iframe.className = "bookslot-frame";
-      iframe.title = options.title || "Book an appointment";
+      iframe.title = options.title || TITLES[options.lang] || TITLES.en;
       iframe.src = BASE + "/embed/" + encodeURIComponent(options.shop) + "?" + query.toString();
       iframe.style.height = (Number(options.height) || 720) + "px";
       if (options.maxWidth) {
@@ -170,6 +173,7 @@ export function widgetScript(base: string) {
     maxWidth: d.maxWidth,
     service: d.service,
     staff: d.staff,
+    lang: d.lang,
     theme: {
       primary: d.primary || d.color,
       background: d.background,

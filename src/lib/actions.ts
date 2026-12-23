@@ -30,6 +30,8 @@ import {
 } from "@/lib/dashboard";
 import { MAX_EMBED_DOMAINS, parseEmbedDomains } from "@/lib/embed";
 import { newId, slugify } from "@/lib/id";
+import { fill, guessLanguage, isLang, stringsFor, toLang } from "@/lib/i18n";
+import { formatWait } from "@/lib/i18n/format";
 import { LIMITS, clientAddress, hit, secondsUntilAllowed, waitText } from "@/lib/rate-limit";
 import { guessCurrency } from "@/lib/regional";
 import {
@@ -77,6 +79,7 @@ export async function registerAction(
   const { name, email, password, shopName } = parsed.data;
   const timezone = parsed.data.timezone ?? "Europe/Skopje";
   const currency = parsed.data.currency ?? guessCurrency(timezone);
+  const language = guessLanguage(timezone);
 
   const existing = await getUserByEmail(email);
   if (existing) {
@@ -115,15 +118,17 @@ export async function registerAction(
     primaryColor: "#2563eb",
     timezone,
     currency,
+    language,
     phone: null,
     address: null,
     reminderHoursBefore: 24,
     createdAt: now,
   });
 
+  const names = stringsFor(language).defaults;
   const defaultServices = [
-    { name: "Standard appointment", durationMinutes: 30, priceCents: 0 },
-    { name: "Extended appointment", durationMinutes: 60, priceCents: 0 },
+    { name: names.standardService, durationMinutes: 30, priceCents: 0 },
+    { name: names.extendedService, durationMinutes: 60, priceCents: 0 },
   ];
 
   await db.insert(services).values(
@@ -200,6 +205,9 @@ export async function createBookingAction(
   _prev: BookingActionState,
   formData: FormData,
 ): Promise<BookingActionState> {
+  // The widget sends the language it is showing; messages come back in it.
+  const requestedLang = formData.get("lang");
+  const formLang = isLang(requestedLang) ? requestedLang : undefined;
   const parsed = bookingSchema.safeParse({
     shopSlug: formData.get("shopSlug"),
     serviceId: formData.get("serviceId"),
@@ -209,7 +217,7 @@ export async function createBookingAction(
   });
 
   if (!parsed.success) {
-    return { error: "Please pick a service, a date and a time." };
+    return { error: stringsFor(formLang ?? "en").errors.pickServiceDateTime };
   }
 
   const data = parsed.data;
@@ -219,15 +227,18 @@ export async function createBookingAction(
     .where(eq(shops.slug, data.shopSlug))
     .limit(1);
 
-  if (!shop) return { error: "Shop not found." };
+  if (!shop) return { error: stringsFor(formLang ?? "en").errors.shopNotFound };
+  const lang = formLang ?? toLang(shop.language, "en");
 
   // Slows down anyone filling a shop's calendar with fake bookings.
   const attempts = await hit(`booking:${shop.id}:${await requestAddress()}`, LIMITS.booking);
   if (!attempts.ok) {
+    const t = stringsFor(lang).errors;
+    const wait = formatWait(attempts.resetSeconds, lang);
     return {
-      error: `Too many bookings from your connection. Try again in ${waitText(attempts.resetSeconds)}${
-        shop.phone ? ` or call ${shop.phone}` : ""
-      }.`,
+      error: shop.phone
+        ? fill(t.tooManyBookingsCall, { wait, phone: shop.phone })
+        : fill(t.tooManyBookings, { wait }),
     };
   }
 
@@ -250,6 +261,7 @@ export async function createBookingAction(
         .filter(([name]) => name.startsWith("field_"))
         .map(([name, value]) => [name.slice("field_".length), value]),
     ),
+    language: lang,
   });
 
   if (!("booking" in result)) return { error: result.error };
@@ -367,6 +379,7 @@ export async function saveShopSettingsAction(
     reminderHoursBefore: formData.get("reminderHoursBefore"),
     timezone: formData.get("timezone"),
     currency: formData.get("currency"),
+    language: formData.get("language"),
   });
 
   if (!parsed.success) {
@@ -384,6 +397,7 @@ export async function saveShopSettingsAction(
       reminderHoursBefore: parsed.data.reminderHoursBefore,
       timezone: parsed.data.timezone,
       currency: parsed.data.currency,
+      language: parsed.data.language,
     })
     .where(eq(shops.id, shop.id));
 

@@ -20,8 +20,10 @@ export const shops = sqliteTable("shops", {
   primaryColor: text("primary_color").notNull().default("#2563eb"),
   /** IANA timezone; working hours and closed days are wall-clock times in it. */
   timezone: text("timezone").notNull().default("Europe/Skopje"),
-  /** ISO 4217 code. Prices are stored in hundredths of it (see src/lib/money.ts). */
+  /** ISO 4217 code. Prices are stored in hundredths of it (see formatPrice in src/lib/regional.ts). */
   currency: text("currency").notNull().default("MKD"),
+  /** Default language of the booking page, widget and client emails: en | mk | sq (src/lib/i18n). */
+  language: text("language").notNull().default("en"),
   phone: text("phone"),
   address: text("address"),
   reminderHoursBefore: integer("reminder_hours_before").notNull().default(24),
@@ -161,6 +163,8 @@ export const appointments = sqliteTable("appointments", {
   /** Answers to the shop's custom questions, with the label as it was when booked. */
   answers: text("answers", { mode: "json" }).$type<BookingAnswer[]>(),
   cancelToken: text("cancel_token").notNull().unique(),
+  /** The language the client booked in; their emails and cancel page use it. */
+  language: text("language").notNull().default("en"),
   reminderSentAt: integer("reminder_sent_at", { mode: "timestamp" }),
   createdAt: integer("created_at", { mode: "timestamp" }).notNull(),
 });

@@ -9,6 +9,7 @@ export const GET = withApiKey(async ({ shop }) =>
     name: shop.name,
     timezone: shop.timezone,
     currency: shop.currency,
+    language: shop.language,
     phone: shop.phone,
     address: shop.address,
     plan: shop.plan,
