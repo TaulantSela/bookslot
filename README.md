@@ -97,6 +97,8 @@ Create a key under **Dashboard → Developers** and call `/api/v1` from your ser
 
 Up to five webhook URLs per shop receive `appointment.created`, `appointment.cancelled` and `appointment.completed`, signed with HMAC-SHA256 (`BookSlot-Signature: t=…,v1=…`). Failed deliveries retry with backoff: when the shop's next event is sent, and from the daily cron. In production, webhook URLs must be public `https` addresses. Full reference: [`/docs/api`](https://bookslot.taulantsela.com/docs/api).
 
+To see both working, book a test appointment on [`/demo/dental`](https://bookslot.taulantsela.com/demo/dental): below the clinic's site, **Behind the scenes** shows the signed webhook BookSlot sent and the API call the clinic's server makes with its key. A receiver inside BookSlot (`/api/demo/webhook`) plays the clinic's server; `scripts/seed-examples.ts` sets up the key and the webhook (see [`examples/`](examples/README.md#live-api-demo)).
+
 ## Plans
 
 Defined in `src/lib/plans.ts` and enforced on the server (embed page, booking, form settings, API keys, webhook delivery).
