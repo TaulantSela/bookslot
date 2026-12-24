@@ -11,7 +11,7 @@ Taking bookings by phone and DM means answering calls all day. BookSlot gives a 
 | Setting | Where |
 |---|---|
 | Time zone and currency (any IANA zone, any ISO 4217 code) | Settings (detected at sign-up) |
-| Language for clients: English, Macedonian or Albanian (booking page, widget, cancel page, emails) | Settings (guessed at sign-up) |
+| Language for clients: English, Macedonian or Albanian (booking page, widget, cancel page, emails) | Settings (English until changed) |
 | Weekly hours, with an optional break per day | Availability |
 | Closed days and special hours for a date or a range of dates | Availability |
 | Start-time step, gap after appointments, minimum notice, how far ahead | Availability → Booking rules |
