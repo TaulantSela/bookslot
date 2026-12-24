@@ -4,7 +4,7 @@ import { formatMinutes } from "@/lib/duration";
 import { renderAppointmentEmail } from "@/lib/email";
 import { formatPrice } from "@/lib/regional";
 import { formatDuration, formatWait, formatWhen } from "./format";
-import { LANGUAGES, STRINGS, fill, guessLanguage, staffLabelFor, toLang } from "./index";
+import { LANGUAGES, STRINGS, fill, staffLabelFor, toLang } from "./index";
 
 const placeholders = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
 
@@ -42,12 +42,6 @@ describe("helpers", () => {
     expect(toLang("sq", "en")).toBe("sq");
     expect(toLang("de", "mk")).toBe("mk");
     expect(toLang(undefined, "en")).toBe("en");
-  });
-
-  it("guesses a new shop's language only where the timezone tells", () => {
-    expect(guessLanguage("Europe/Skopje")).toBe("mk");
-    expect(guessLanguage("Europe/Tirane")).toBe("sq");
-    expect(guessLanguage("Europe/Belgrade")).toBe("en");
   });
 
   it("translates the default staff label but not the shop's own", () => {

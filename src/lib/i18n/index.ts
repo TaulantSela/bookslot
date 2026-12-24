@@ -38,17 +38,6 @@ export function stringsFor(lang: Lang): Strings {
   return STRINGS[lang] ?? STRINGS.en;
 }
 
-// A first guess for new shops, changed in Settings. Only where the timezone
-// says which language; Kosovo shares Europe/Belgrade, so it isn't guessed.
-const LANGUAGE_BY_TIMEZONE: Record<string, Lang> = {
-  "Europe/Skopje": "mk",
-  "Europe/Tirane": "sq",
-};
-
-export function guessLanguage(timezone: string): Lang {
-  return LANGUAGE_BY_TIMEZONE[timezone] ?? "en";
-}
-
 /** "Hi {name}" + { name: "Ana" } → "Hi Ana". Unknown placeholders are left as they are. */
 export function fill(template: string, values: Record<string, string | number> = {}) {
   return template.replace(/\{(\w+)\}/g, (match, key: string) =>

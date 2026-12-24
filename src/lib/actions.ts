@@ -32,7 +32,7 @@ import {
 } from "@/lib/dashboard";
 import { MAX_EMBED_DOMAINS, parseEmbedDomains } from "@/lib/embed";
 import { newId, slugify } from "@/lib/id";
-import { fill, guessLanguage, isLang, stringsFor, toLang } from "@/lib/i18n";
+import { fill, isLang, stringsFor, toLang } from "@/lib/i18n";
 import { formatWait } from "@/lib/i18n/format";
 import { LIMITS, clientAddress, hit, secondsUntilAllowed, waitText } from "@/lib/rate-limit";
 import { guessCurrency } from "@/lib/regional";
@@ -85,7 +85,8 @@ export async function registerAction(
   const { name, email, password, shopName } = parsed.data;
   const timezone = parsed.data.timezone ?? "Europe/Skopje";
   const currency = parsed.data.currency ?? guessCurrency(timezone);
-  const language = guessLanguage(timezone);
+  // Clients see English until the owner picks another language in Settings.
+  const language = "en";
 
   const existing = await getUserByEmail(email);
   if (existing) {
